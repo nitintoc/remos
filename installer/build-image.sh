@@ -19,7 +19,14 @@ third_party=(postgres:18.7-trixie ghcr.io/ggml-org/llama.cpp:server)
 echo "== containers"
 docker build -f installer/containers/api.Dockerfile -t "remfoundry/api:$version" .
 docker build -f installer/containers/web.Dockerfile -t "remfoundry/web:$version" .
-for img in "${third_party[@]}"; do docker pull "$img"; done
+pull() {  # downloads can drop on some networks: try a few times
+  for attempt in 1 2 3 4 5; do
+    docker pull "$1" && return 0
+    echo "Download of $1 failed (attempt $attempt), retrying..." >&2; sleep 10
+  done
+  return 1
+}
+for img in "${third_party[@]}"; do pull "$img"; done
 
 echo "== saving container images"
 docker save -o "$work/images/api.tar" "remfoundry/api:$version"
