@@ -38,6 +38,10 @@ REM_APP_DATABASE_URL=postgresql+psycopg://rem_app:<REM_APP_PASSWORD>@127.0.0.1:5
 | Trial image | repo, on Linux | `bash installer/build-image.sh` (see docs/packaging-trial.md) |
 | Trial installer | repo | `ISCC.exe` from Inno Setup 7.1.1, see docs/packaging-trial.md |
 
+Browser tests, two things to know:
+- Run them against a production build (`npm run build`, then `npm run start`). The dev server compiles pages on first visit, which can take longer than the tests wait, and its error badge can cover "Log out".
+- Each run has two deliberately wrong logins. After several runs the login lockout (10 failures per address in 15 minutes) answers "Too many attempts". That is the protection working: restart the API to clear it (the counter is kept in memory).
+
 If PowerShell says "running scripts is disabled", use `npm.cmd` instead of `npm`, or run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once.
 
 If npm fails with "self-signed certificate", set `NODE_OPTIONS=--use-system-ca` (docs/decisions/0005).

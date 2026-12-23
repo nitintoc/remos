@@ -11,3 +11,4 @@ __pycache__/
 /apps/web/test-results/
 /build/
 /dist/
+/backend/.data/

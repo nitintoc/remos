@@ -34,6 +34,8 @@ services:
     environment:
       REM_APP_DATABASE_URL: postgresql+psycopg://rem_app:${REM_APP_PASSWORD}@postgres:5432/remfoundry
       REM_PUBLIC_ORIGIN: http://localhost:3000
+    volumes:
+      - files:/var/lib/remfoundry/files   # uploaded files under random names (owner uid 10001)
     depends_on:
       migrate: { condition: service_completed_successfully }
 
@@ -55,3 +57,4 @@ services:
 
 volumes:
   pgdata:
+  files:

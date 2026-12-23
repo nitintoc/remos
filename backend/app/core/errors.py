@@ -7,3 +7,35 @@ class AppError(Exception):
         self.code = code
         self.status = status
         self.field = field
+
+
+class InvalidInput(AppError):
+    """Several fields are wrong. Each entry is (field, code); submitted values are never echoed."""
+
+    def __init__(self, fields: list[tuple[str, str]]) -> None:
+        super().__init__("invalid_input", status=422)
+        self.fields = fields
+
+
+# Pydantic error types mapped to the codes the web app explains in plain words.
+PYDANTIC_CODES = {
+    "int_parsing": "not_a_number",
+    "int_from_float": "not_a_whole_number",
+    "decimal_parsing": "not_a_number",
+    "decimal_type": "not_a_number",
+    "float_parsing": "not_a_number",
+    "greater_than_equal": "negative",
+    "decimal_max_digits": "too_large",
+    "decimal_max_places": "too_many_decimals",
+    "less_than_equal": "too_large",
+    "string_too_long": "too_long",
+    "too_long": "too_many",
+    "extra_forbidden": "unknown_field",
+    "uuid_parsing": "invalid",
+    "list_type": "invalid",
+    "missing": "required",
+}
+
+
+def pydantic_code(error_type: str) -> str:
+    return PYDANTIC_CODES.get(error_type, "invalid")

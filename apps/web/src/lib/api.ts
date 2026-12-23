@@ -42,3 +42,64 @@ export type Me = {
   shop: { id: string; name: string };
   shop_details?: { name: string; work_description: string; biggest_time_loss: string; machine_count: number };
 };
+
+/** Sends one file as it is. The name travels in a header; the server never uses it as a path. */
+export async function uploadFile<T>(file: File): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch("/api/files", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "X-File-Name": encodeURIComponent(file.name), "Content-Type": file.type || "application/octet-stream" },
+      body: file,
+      cache: "no-store",
+    });
+  } catch {
+    throw new ApiError(0, "network");
+  }
+  const data: unknown = await res.json().catch(() => null);
+  if (!res.ok) {
+    const err = (data as { error?: { code?: string } } | null)?.error;
+    throw new ApiError(res.status, err?.code ?? (res.status >= 500 ? "network" : "unknown"));
+  }
+  return data as T;
+}
+
+export type Actor = { type: string; name: string };
+
+export type Asset = {
+  id: string;
+  lineage_id: string;
+  revision: number;
+  kind: string;
+  name: string;
+  data: Record<string, unknown>;
+  file_id: string | null;
+  archived: boolean;
+  created_at: string;
+  created_by: Actor;
+  flags: string[];
+};
+
+export type PasteCell = { column: string; code: string };
+export type PastePreview = {
+  columns: { header: string; field: string | null }[];
+  rows: { row: number; values: Record<string, unknown>; errors: PasteCell[] }[];
+  problems: { code: string }[];
+  ignored_columns: string[];
+  ok: boolean;
+};
+
+export type Wage = { id: string; person_lineage_id: string; amount_per_hour: string; valid_from: string };
+
+export type RecordRef = {
+  type: string;
+  id: string;
+  title: string;
+  created_at: string;
+  kind?: string;
+  revision?: number;
+  lineage_id?: string;
+};
+export type RecordEntry = RecordRef & { based_on: RecordRef[]; used_by: RecordRef[]; out_of_date: boolean; because: string[]; because_entries: RecordRef[] };
+export type OutOfDate = RecordRef & { because: string[] };

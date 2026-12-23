@@ -17,6 +17,7 @@ from collections.abc import Generator
 from pathlib import Path
 
 import pytest
+from fastapi.testclient import TestClient
 from sqlalchemy import Engine, create_engine, text
 from sqlalchemy.engine import make_url
 
@@ -105,3 +106,18 @@ def migrator_engine(db_urls: dict[str, str]) -> Generator[Engine]:
     engine = create_engine(db_urls["migrator"])
     yield engine
     engine.dispose()
+
+
+@pytest.fixture
+def client(db_urls: dict[str, str]) -> Generator[TestClient]:
+    """An API client acting as a browser on the app's own address.
+
+    Origin is set, and https is used so Secure cookies are sent."""
+    from app.api import auth_routes
+    from app.api.main import create_app
+    from app.core.config import get_settings
+
+    auth_routes.limiter._failures.clear()  # pyright: ignore[reportPrivateUsage]
+    origin = get_settings().public_origin
+    with TestClient(create_app(), base_url="https://testserver", headers={"Origin": origin}) as c:
+        yield c

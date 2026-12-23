@@ -21,6 +21,9 @@ COPY --from=build /opt/remfoundry/backend /opt/remfoundry/backend
 WORKDIR /opt/remfoundry/backend
 # The app package itself is not installed (uv sync --no-install-project), so put it on the path.
 ENV PATH=/opt/remfoundry/backend/.venv/bin:$PATH PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=/opt/remfoundry/backend
+# Stored files (M1). Owned by rem, so the "files" volume mounted here gets the same owner.
+RUN mkdir -p /var/lib/remfoundry/files && chown rem:rem /var/lib/remfoundry/files && chmod 700 /var/lib/remfoundry/files
+ENV REM_FILE_STORE_DIR=/var/lib/remfoundry/files
 USER rem
 EXPOSE 8000
 CMD ["uvicorn", "app.api.main:app", "--host", "0.0.0.0", "--port", "8000"]

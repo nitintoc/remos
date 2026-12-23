@@ -16,6 +16,9 @@ class Settings(BaseSettings):
     cookie_name: str = "rf_session"
     login_max_failures: int = 10
     login_window_minutes: int = 15
+    # Files (section 10.1). Stored under random names inside this folder, never under file names.
+    file_store_dir: str = ".data/files"
+    file_max_bytes: int = 100 * 1024 * 1024  # 100 MB (product owner default, M1)
 
 
 @lru_cache

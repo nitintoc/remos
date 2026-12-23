@@ -23,6 +23,7 @@ SEEDED_TABLES = [
     "files",
     "assets",
     "wages",
+    "wage_views",
     "tools",
     "tool_tests",
     "agents",
@@ -113,15 +114,16 @@ def seed_shop(engine: Engine, label: str) -> dict[str, Row]:
                 "created_by": p,
             },
         )
-        rows["wages"] = insert_row(
-            c,
-            "wages",
-            {
-                "org_id": org,
-                "person_lineage_id": rows["assets"]["lineage_id"],
-                "amount_per_hour": "31.50",
-                "valid_from": "2026-01-01",
-            },
+        # Wages only through the owner-only functions (migration 0002); reading them logs a view.
+        rows["wages"] = dict(
+            c.execute(
+                text("select to_jsonb(w) from wages_add(:p, 31.50, date '2026-01-01') w"),
+                {"p": rows["assets"]["lineage_id"]},
+            ).scalar_one()
+        )
+        c.execute(text("select * from wages_for_owner()")).all()
+        rows["wage_views"] = dict(
+            c.execute(text("select to_jsonb(v) from wage_views v limit 1")).scalar_one()
         )
         rows["tools"] = insert_row(
             c,

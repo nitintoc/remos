@@ -19,7 +19,7 @@ MODULES = sorted(p.name for p in APP.iterdir() if p.is_dir() and (p / "__init__.
 
 TABLE_OWNERS = {
     "core": ["organizations", "users", "memberships", "sessions", "actors", "active_versions"],
-    "assets": ["assets", "files", "wages", "suggestions"],
+    "assets": ["assets", "files", "wages", "wage_views", "suggestions"],
     "workflows": ["workflows", "runs", "run_steps"],
     "agents": ["agents"],
     "tools": ["tools", "tool_tests"],
@@ -55,7 +55,10 @@ def _strings(path: Path) -> list[str]:
 
 
 def test_ownership_map_covers_every_table() -> None:
-    sql = (APP.parent / "migrations" / "sql" / "0001_schema.sql").read_text(encoding="utf-8")
+    sql = "\n".join(
+        p.read_text(encoding="utf-8")
+        for p in sorted((APP.parent / "migrations" / "sql").glob("*.sql"))
+    )
     tables = set(re.findall(r"^create table (\w+)", sql, flags=re.MULTILINE))
     owned = {t for ts in TABLE_OWNERS.values() for t in ts}
     assert tables == owned

@@ -24,6 +24,7 @@ APPEND_ONLY = [
     "workflows",
     "wages",
     "files",
+    "wage_views",
 ]
 
 

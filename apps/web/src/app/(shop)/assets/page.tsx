@@ -1,8 +1,9 @@
-"use client";
+import AssetsPage from "./view";
 
-import { NotBuilt } from "@/components/States";
-import { messages } from "@/lib/i18n";
+// The page loads its data in the browser after the session check, so navigation into it is
+// not instant. Said here so Next does not validate it as instant (instant needs a server page).
+export const instant = false;
 
 export default function Page() {
-  return <NotBuilt title={messages().nav.assets} milestone="1" />;
+  return <AssetsPage />;
 }

@@ -1,0 +1,129 @@
+"""Shop record: links between entries and out-of-date results (section 5.5).
+
+An entry is out of date when it is `based_on` an asset revision that has a newer revision, or
+on an entry that is itself out of date. Nothing is recalculated silently: it is only marked.
+"""
+
+from typing import Any
+from uuid import UUID
+
+from sqlalchemy import Connection, text
+
+from app.assets import describe as describe_assets
+from app.assets import superseded
+from app.core.errors import AppError
+
+ENTRY_TYPES = ("asset", "decision", "action")
+RELATIONS = ("based_on", "produced", "about")
+
+
+def link(
+    conn: Connection, from_type: str, from_id: UUID, relation: str, to_type: str, to_id: UUID
+) -> None:
+    """Records that one entry relates to another. Both must be in the current shop (trigger)."""
+    if from_type not in ENTRY_TYPES or to_type not in ENTRY_TYPES or relation not in RELATIONS:
+        raise ValueError("unknown entry type or relation")
+    conn.execute(
+        text(
+            "insert into links (org_id, from_type, from_id, relation, to_type, to_id) "
+            "values (app_org_id(), :ft, :fi, :r, :tt, :ti) on conflict do nothing"
+        ),
+        {"ft": from_type, "fi": from_id, "r": relation, "tt": to_type, "ti": to_id},
+    )
+
+
+def _changed_roots(conn: Connection) -> list[UUID]:
+    """Asset revisions that something is based on and that now have a newer revision."""
+    used = conn.execute(
+        text("select distinct to_id from links where relation = 'based_on' and to_type = 'asset'")
+    ).scalars()
+    return superseded(conn, [UUID(str(i)) for i in used])
+
+
+def out_of_date(conn: Connection) -> dict[tuple[str, UUID], list[UUID]]:
+    """Every out-of-date entry, with the changed asset revisions it goes back to."""
+    roots = _changed_roots(conn)
+    if not roots:
+        return {}
+    # `union` (not `union all`) drops repeated rows, so a loop in the links ends.
+    rows = conn.execute(
+        text(
+            "with recursive stale(type, id, root) as ("
+            "  select l.from_type, l.from_id, l.to_id from links l"
+            "   where l.relation = 'based_on' and l.to_type = 'asset'"
+            "     and l.to_id = any(cast(:roots as uuid[]))"
+            "  union"
+            "  select l.from_type, l.from_id, s.root from links l"
+            "   join stale s on l.to_type = s.type and l.to_id = s.id"
+            "   where l.relation = 'based_on'"
+            ") select type, id, root from stale order by type, id, root"
+        ),
+        {"roots": [str(r) for r in roots]},
+    ).all()
+    found: dict[tuple[str, UUID], list[UUID]] = {}
+    for r in rows:
+        because = found.setdefault((r.type, UUID(str(r.id))), [])
+        root = UUID(str(r.root))
+        if root not in because:
+            because.append(root)
+    return found
+
+
+def _describe(conn: Connection, refs: list[tuple[str, UUID]]) -> list[dict[str, Any]]:
+    out: dict[tuple[str, UUID], dict[str, Any]] = {}
+    assets = describe_assets(conn, [i for t, i in refs if t == "asset"])
+    out |= {("asset", k): v for k, v in assets.items()}
+    for table, kind in (("decisions", "decision"), ("actions", "action")):
+        ids = [str(i) for t, i in refs if t == kind]
+        if not ids:
+            continue
+        rows = conn.execute(
+            text(f"select id, title, created_at from {table} where id = any(cast(:ids as uuid[]))"),  # noqa: S608
+            {"ids": ids},
+        ).all()
+        for r in rows:
+            out[(kind, UUID(str(r.id)))] = {
+                "type": kind,
+                "id": str(r.id),
+                "title": r.title,
+                "created_at": r.created_at.isoformat(),
+            }
+    return [out[ref] for ref in refs if ref in out]  # entries of other shops are not visible
+
+
+def out_of_date_list(conn: Connection) -> list[dict[str, Any]]:
+    found = out_of_date(conn)
+    described = _describe(conn, list(found))
+    return [d | {"because": [str(b) for b in found[(d["type"], UUID(d["id"]))]]} for d in described]
+
+
+def entry(conn: Connection, entry_type: str, entry_id: UUID) -> dict[str, Any]:
+    """One entry of the record with what it is based on and what used it."""
+    if entry_type not in ENTRY_TYPES:
+        raise AppError("not_found", status=404)
+    found = _describe(conn, [(entry_type, entry_id)])
+    if not found:
+        raise AppError("not_found", status=404)
+    based_on = conn.execute(
+        text(
+            "select to_type, to_id from links where from_type = :t and from_id = :i "
+            "and relation = 'based_on' order by to_type, to_id"
+        ),
+        {"t": entry_type, "i": entry_id},
+    ).all()
+    used_by = conn.execute(
+        text(
+            "select from_type, from_id from links where to_type = :t and to_id = :i "
+            "and relation = 'based_on' order by from_type, from_id"
+        ),
+        {"t": entry_type, "i": entry_id},
+    ).all()
+    stale = out_of_date(conn)
+    because = stale.get((entry_type, entry_id), [])
+    return found[0] | {
+        "based_on": _describe(conn, [(r.to_type, UUID(str(r.to_id))) for r in based_on]),
+        "used_by": _describe(conn, [(r.from_type, UUID(str(r.from_id))) for r in used_by]),
+        "out_of_date": bool(because),
+        "because": [str(b) for b in because],
+        "because_entries": _describe(conn, [("asset", b) for b in because]),
+    }

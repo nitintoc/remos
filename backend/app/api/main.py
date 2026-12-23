@@ -6,9 +6,9 @@ from fastapi.responses import JSONResponse
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 from starlette.responses import Response
 
-from app.api import auth_routes
+from app.api import asset_routes, auth_routes, record_routes
 from app.core.config import get_settings
-from app.core.errors import AppError
+from app.core.errors import AppError, InvalidInput, pydantic_code
 
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 
@@ -38,6 +38,8 @@ def create_app() -> FastAPI:
         body: dict[str, object] = {"code": exc.code}
         if exc.field:
             body["field"] = exc.field
+        if isinstance(exc, InvalidInput):
+            body["fields"] = [{"field": f, "code": c} for f, c in exc.fields]
         return JSONResponse({"error": body}, status_code=exc.status)
 
     @app.exception_handler(RequestValidationError)
@@ -48,7 +50,9 @@ def create_app() -> FastAPI:
             loc = [str(p) for p in err.get("loc", []) if p != "body"]
             msg = str(err.get("msg", ""))
             prefix = "Value error, "
-            code = msg.removeprefix(prefix) if msg.startswith(prefix) else "invalid"
+            code = (
+                msg.removeprefix(prefix) if msg.startswith(prefix) else pydantic_code(err["type"])
+            )
             fields.append({"field": ".".join(loc), "code": code})
         return JSONResponse({"error": {"code": "invalid_input", "fields": fields}}, status_code=422)
 
@@ -57,6 +61,8 @@ def create_app() -> FastAPI:
         return {"status": "ok"}
 
     app.include_router(auth_routes.router)
+    app.include_router(asset_routes.router)
+    app.include_router(record_routes.router)
     return app
 
 

@@ -33,3 +33,17 @@ def person_actor(conn: Connection, org_id: UUID, user_id: UUID) -> UUID:
     if row:
         return UUID(str(row.id))
     return create_actor(conn, org_id, "person", "Person", user_id=user_id)
+
+
+def describe_actors(conn: Connection, actor_ids: list[UUID]) -> dict[UUID, dict[str, str]]:
+    """Who did it: a person's display name, otherwise the actor's label. Same shop only (RLS)."""
+    if not actor_ids:
+        return {}
+    rows = conn.execute(
+        text(
+            "select a.id, a.type, coalesce(u.display_name, a.label) as name from actors a "
+            "left join users u on u.id = a.user_id where a.id = any(cast(:ids as uuid[]))"
+        ),
+        {"ids": [str(i) for i in actor_ids]},
+    ).all()
+    return {UUID(str(r.id)): {"type": r.type, "name": r.name} for r in rows}

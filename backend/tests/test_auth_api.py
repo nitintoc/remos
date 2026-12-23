@@ -1,26 +1,12 @@
 """Creating a shop, logging out and in again (M0 done-when), and login security."""
 
 import secrets
-from collections.abc import Generator
 
-import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, text
 
 from app.core.config import get_settings
 from tests.shopdata import set_shop
-
-
-@pytest.fixture
-def client(db_urls: dict[str, str]) -> Generator[TestClient]:
-    from app.api import auth_routes
-    from app.api.main import create_app
-
-    auth_routes.limiter._failures.clear()  # pyright: ignore[reportPrivateUsage]
-    origin = get_settings().public_origin
-    # https so the Secure cookie is sent back, as in the browser
-    with TestClient(create_app(), base_url="https://testserver", headers={"Origin": origin}) as c:
-        yield c
 
 
 def new_shop_body(**overrides: str) -> dict[str, str]:
