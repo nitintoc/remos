@@ -21,11 +21,11 @@ COPY build/images/ /opt/remfoundry/images/
 COPY build/VERSION /opt/remfoundry/VERSION
 
 # WSL requirements: wsl.conf and wsl-distribution.conf owned by root with mode 0644,
-# no resolv.conf (WSL writes it), no password hashes.
+# no password hashes. resolv.conf (WSL writes it) is removed by build-image.sh after export,
+# because Docker mounts its own over it during the build.
 RUN chown root:root /etc/wsl.conf /etc/wsl-distribution.conf \
  && chmod 0644 /etc/wsl.conf /etc/wsl-distribution.conf /etc/systemd/system/remfoundry.service \
  && chmod 0755 /opt/remfoundry/bin/start.sh /opt/remfoundry/postgres/init-roles.sh \
  && chmod 0644 /opt/remfoundry/postgres/roles.sql \
  && systemctl enable docker.service remfoundry.service \
- && passwd -l root \
- && rm -f /etc/resolv.conf
+ && passwd -l root

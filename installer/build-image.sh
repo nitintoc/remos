@@ -40,7 +40,9 @@ cid=$(docker create "remfoundry/wsl:$version")
 trap 'docker rm -f "$cid" >/dev/null 2>&1 || true' EXIT
 tarfile="$work/remfoundry.tar"
 docker export -o "$tarfile" "$cid"
-tar --delete -f "$tarfile" .dockerenv 2>/dev/null || true
+# Docker leaves these in an export; WSL writes resolv.conf itself (build-custom-distro guide).
+for f in .dockerenv etc/resolv.conf; do tar --delete -f "$tarfile" "$f" 2>/dev/null || true; done
+if tar -tf "$tarfile" | grep -qx 'etc/resolv.conf'; then echo "etc/resolv.conf still in image" >&2; exit 1; fi
 gzip --best -c "$tarfile" > "$dist/remfoundry-$version.wsl"   # gzip as the WSL docs recommend
 rm -f "$tarfile"
 
