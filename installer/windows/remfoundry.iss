@@ -55,7 +55,7 @@ Filename: "{autodesktop}\Rem Foundry.url"; Section: "InternetShortcut"; Key: "UR
 Type: files; Name: "{autodesktop}\Rem Foundry.url"
 
 [Run]
-Filename: "powershell.exe"; \
+Filename: "{sysnative}\WindowsPowerShell\v1.0\powershell.exe"; \
   Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\install-distro.ps1"" -Image ""{app}\remfoundry.wsl"" -Model ""{app}\model.gguf"" -DataDir ""{commonappdata}\RemFoundry\wsl"" -Out ""{app}\install-result.txt"""; \
   StatusMsg: "Preparing Rem Foundry and your AI. This can take several minutes..."; Flags: runhidden; \
   AfterInstall: CheckInstallResult
@@ -73,7 +73,7 @@ var
 begin
   OutFile := ExpandConstant('{tmp}\result.txt');
   DeleteFile(OutFile);
-  if not Exec('powershell.exe',
+  if not Exec(ExpandConstant('{sysnative}\WindowsPowerShell\v1.0\powershell.exe'),
       '-NoProfile -ExecutionPolicy Bypass -File "' + Script + '" ' + Args + ' -Out "' + OutFile + '"',
       '', SW_HIDE, ewWaitUntilTerminated, Code) then
     Code := 1;
@@ -177,7 +177,7 @@ begin
         'Choose No to keep it. It is used again if Rem Foundry is installed later.',
         mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES then
       Args := ' -DeleteData';
-    Exec('powershell.exe', '-NoProfile -ExecutionPolicy Bypass -File "' +
+    Exec(ExpandConstant('{sysnative}\WindowsPowerShell\v1.0\powershell.exe'), '-NoProfile -ExecutionPolicy Bypass -File "' +
       ExpandConstant('{app}\uninstall.ps1') + '"' + Args, '', SW_HIDE, ewWaitUntilTerminated, Code);
   end;
 end;

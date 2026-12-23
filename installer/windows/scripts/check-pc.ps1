@@ -2,6 +2,16 @@
 # Exit code: 0 suitable, 1 suitable with warnings, 2 not suitable.
 # UNTESTED on other PCs; run by the trial installer.
 param([Parameter(Mandatory)][string]$Out)
+# Setup may start a 32-bit PowerShell, which cannot see WSL: restart as 64-bit if so.
+if ([Environment]::Is64BitOperatingSystem -and -not [Environment]::Is64BitProcess) {
+    $relaunch = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $PSCommandPath)
+    foreach ($p in $PSBoundParameters.GetEnumerator()) {
+        if ($p.Value -is [System.Management.Automation.SwitchParameter]) { if ($p.Value) { $relaunch += "-$($p.Key)" } }
+        else { $relaunch += "-$($p.Key)"; $relaunch += [string]$p.Value }
+    }
+    & "$env:windir\Sysnative\WindowsPowerShell\v1.0\powershell.exe" @relaunch
+    exit $LASTEXITCODE
+}
 $ErrorActionPreference = 'Stop'
 $problems = New-Object System.Collections.Generic.List[string]
 $warnings = New-Object System.Collections.Generic.List[string]

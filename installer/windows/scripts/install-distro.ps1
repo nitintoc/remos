@@ -8,19 +8,37 @@ param(
     [Parameter(Mandatory)][string]$DataDir,
     [Parameter(Mandatory)][string]$Out
 )
+# Setup may start a 32-bit PowerShell, which cannot see WSL: restart as 64-bit if so.
+if ([Environment]::Is64BitOperatingSystem -and -not [Environment]::Is64BitProcess) {
+    $relaunch = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $PSCommandPath)
+    foreach ($p in $PSBoundParameters.GetEnumerator()) {
+        if ($p.Value -is [System.Management.Automation.SwitchParameter]) { if ($p.Value) { $relaunch += "-$($p.Key)" } }
+        else { $relaunch += "-$($p.Key)"; $relaunch += [string]$p.Value }
+    }
+    & "$env:windir\Sysnative\WindowsPowerShell\v1.0\powershell.exe" @relaunch
+    exit $LASTEXITCODE
+}
+# wsl.exe from the WSL app (Program Files) or the Windows stub (System32).
+function Get-WslExe {
+    foreach ($p in "$env:ProgramFiles\WSL\wsl.exe", "$env:windir\System32\wsl.exe") {
+        if (Test-Path -LiteralPath $p) { return $p }
+    }
+    throw 'WSL is not installed on this PC.'
+}
 $ErrorActionPreference = 'Stop'
 $name = 'RemFoundry'
 function Write-Result([string]$text, [int]$code) {
     [IO.File]::WriteAllText($Out, $text, (New-Object Text.UTF8Encoding $false)); exit $code
 }
 function Invoke-Wsl([string[]]$wslArgs) {
-    & wsl.exe @wslArgs
+    & $wsl @wslArgs
     if ($LASTEXITCODE -ne 0) { throw "wsl $($wslArgs -join ' ') failed with code $LASTEXITCODE" }
 }
 
 try {
+    $wsl = Get-WslExe
     # 1. Import, unless this is a repair of an existing installation (its data is kept).
-    $existing = (& wsl.exe --list --quiet) -replace "`0", '' | Where-Object { $_.Trim() -eq $name }
+    $existing = (& $wsl --list --quiet) -replace "`0", '' | Where-Object { $_.Trim() -eq $name }
     if (-not $existing) {
         New-Item -ItemType Directory -Force -Path $DataDir | Out-Null
         Invoke-Wsl @('--import', $name, $DataDir, $Image, '--version', '2')
@@ -35,7 +53,7 @@ try {
     # 3. Start at boot and keep running: an open session keeps the distribution from idling out.
     #    Runs as the installing user, also when nobody is logged in (S4U). Trial question 1.
     $user = [Security.Principal.WindowsIdentity]::GetCurrent().Name
-    $action = New-ScheduledTaskAction -Execute "$env:SystemRoot\System32\wsl.exe" `
+    $action = New-ScheduledTaskAction -Execute $wsl `
         -Argument "-d $name -u root --exec /bin/sleep infinity"
     $triggers = @((New-ScheduledTaskTrigger -AtStartup), (New-ScheduledTaskTrigger -AtLogOn -User $user))
     $principal = New-ScheduledTaskPrincipal -UserId $user -LogonType S4U -RunLevel Limited
