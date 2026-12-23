@@ -1,0 +1,13 @@
+deploy/dev/.env
+.models/
+node_modules/
+.next/
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+/apps/web/test-results/
+/build/
+/dist/

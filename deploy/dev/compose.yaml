@@ -1,0 +1,37 @@
+# Development services only. The product package is built separately (installer/).
+name: remfoundry-dev
+services:
+  postgres:
+    image: postgres:18.7-trixie
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD:?run make-env.sh first}
+      REM_MIGRATOR_PASSWORD: ${REM_MIGRATOR_PASSWORD:?}
+      REM_APP_PASSWORD: ${REM_APP_PASSWORD:?}
+    volumes:
+      - pgdata:/var/lib/postgresql
+      - ../postgres/init-roles.sh:/docker-entrypoint-initdb.d/10-init-roles.sh:ro
+      - ../postgres/roles.sql:/opt/remfoundry/roles.sql:ro   # outside initdb.d: run only by the hook
+    ports:
+      - "127.0.0.1:5432:5432"   # local machine only
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 2s
+      retries: 30
+
+  mailpit:                       # local test mailbox (M3)
+    image: axllent/mailpit:v1.35.1
+    ports:
+      - "127.0.0.1:8025:8025"
+      - "127.0.0.1:1025:1025"
+
+  local-ai:                      # started with: docker compose --profile ai up
+    profiles: ["ai"]
+    image: ghcr.io/ggml-org/llama.cpp:server
+    command: ["-m", "/models/model.gguf", "--host", "0.0.0.0", "--port", "8080", "--jinja"]
+    volumes:
+      - ../../.models:/models:ro
+    ports:
+      - "127.0.0.1:8080:8080"
+
+volumes:
+  pgdata:

@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# Starts Rem Foundry (called by remfoundry.service). Safe to run again.
+#  1. First time: creates /var/lib/remfoundry/.env with random passwords (spec 4.5).
+#  2. First time and after an update: loads the container images shipped in
+#     /opt/remfoundry/images, so no internet is needed.
+#  3. Starts the containers and waits until they are healthy.
+set -euo pipefail
+umask 077
+state=/var/lib/remfoundry
+mkdir -p "$state/postgres" "$state/models"
+version=$(cat /opt/remfoundry/VERSION)
+
+if [ ! -s "$state/.env" ]; then
+  rnd() { head -c 24 /dev/urandom | base64 | tr '+/' '-_' | tr -d '='; }
+  tmp=$(mktemp "$state/.env.XXXXXX")
+  {
+    echo "POSTGRES_SUPERUSER_PASSWORD=$(rnd)"
+    echo "REM_MIGRATOR_PASSWORD=$(rnd)"
+    echo "REM_APP_PASSWORD=$(rnd)"
+    echo "REM_SESSION_SECRET=$(rnd)"
+  } > "$tmp"
+  mv "$tmp" "$state/.env"
+fi
+# REM_VERSION follows the installed image, so an update switches containers.
+grep -v '^REM_VERSION=' "$state/.env" > "$state/.env.new" || true
+echo "REM_VERSION=$version" >> "$state/.env.new"
+mv "$state/.env.new" "$state/.env"
+
+loaded="$state/images-loaded"
+if [ "$(cat "$loaded" 2>/dev/null)" != "$version" ]; then
+  for f in /opt/remfoundry/images/*.tar; do
+    docker load --input "$f"
+  done
+  echo "$version" > "$loaded"
+fi
+
+# The installer copies the model to $state/models/model.gguf. Without it local AI stays off;
+# everything else still works (spec 4.9).
+profiles=()
+if [ -f "$state/models/model.gguf" ]; then
+  profiles=(--profile ai)
+else
+  echo "No model file: local AI stays off." >&2
+fi
+
+cd /opt/remfoundry
+exec docker compose --env-file "$state/.env" "${profiles[@]}" up -d --wait --remove-orphans

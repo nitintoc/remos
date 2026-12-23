@@ -1,0 +1,45 @@
+# Development runbook
+
+## One-time setup: Postgres installed on Windows (current dev PC)
+Postgres from the Windows installer is enough for the backend and its tests; Docker is not needed.
+1. In PowerShell, from the repo folder: `powershell -ExecutionPolicy Bypass -File deploy\dev\setup-windows-postgres.ps1`.
+   It writes `deploy/dev/.env` with random passwords, then asks once for the `postgres` password
+   chosen at install and creates the roles and database from `deploy/postgres/roles.sql`.
+2. Run the backend checks below. The tests read `deploy/dev/.env` themselves.
+3. To use the app: `powershell -ExecutionPolicy Bypass -File deploy\dev\run-api.ps1` (migrates, then starts
+   the API), and in a second window `npm run dev` in `apps/web`. Open http://localhost:3000.
+
+Note: the Windows install is Postgres 19; the product image pins 18.7. Tests should pass on both;
+anything that needs 19 must not be used.
+
+## One-time setup with WSL 2 and Docker (needed for the packaging trial, M0, and the sandbox, M2)
+1. In PowerShell as administrator: `wsl --install -d Ubuntu-24.04`, then restart Windows.
+2. Open Ubuntu, choose a user name and password.
+3. In Ubuntu: `bash /mnt/c/Users/<you>/remos/deploy/dev/install-docker.sh`. The first run switches on systemd and asks you to run `wsl --shutdown` in Windows; open Ubuntu and run it again.
+4. In Ubuntu: `bash deploy/dev/make-env.sh` writes `deploy/dev/.env` with random passwords.
+5. `docker compose -f deploy/dev/compose.yaml --env-file deploy/dev/.env up -d`
+
+## Environment for the API and migrations
+The tests do not need these; the API and `alembic` do.
+```
+REM_MIGRATOR_DATABASE_URL=postgresql+psycopg://rem_migrator:<REM_MIGRATOR_PASSWORD>@127.0.0.1:5432/remfoundry
+REM_APP_DATABASE_URL=postgresql+psycopg://rem_app:<REM_APP_PASSWORD>@127.0.0.1:5432/remfoundry
+```
+
+## Commands
+| What | Where | Command |
+|---|---|---|
+| Migrate | backend | `.venv/Scripts/python -m alembic upgrade head` |
+| API | backend | `.venv/Scripts/python -m uvicorn app.api.main:app --port 8000` |
+| Web | apps/web | `npm run dev` (http://localhost:3000) |
+| Backend checks | backend | `py -m uv run ruff format --check . && py -m uv run ruff check . && npx pyright@1.1.414 && .venv/Scripts/python -m pytest` |
+| Web checks | apps/web | `npm run typecheck && npm run lint && npm run build` |
+| Browser tests | apps/web | `npm run test:e2e` (needs API and web running) |
+| Trial image | repo, on Linux | `bash installer/build-image.sh` (see docs/packaging-trial.md) |
+| Trial installer | repo | `ISCC.exe` from Inno Setup 7.1.1, see docs/packaging-trial.md |
+
+If PowerShell says "running scripts is disabled", use `npm.cmd` instead of `npm`, or run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once.
+
+If npm fails with "self-signed certificate", set `NODE_OPTIONS=--use-system-ca` (docs/decisions/0005).
+
+Database tests are skipped, with a message, when Postgres is not reachable.

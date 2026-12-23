@@ -1,0 +1,54 @@
+# Rem Foundry inside the installed image. Started by remfoundry.service; the user never sees it.
+# Images are loaded offline from /opt/remfoundry/images by first-start.sh. .env is created there
+# with random passwords on first start (no default passwords, spec 4.5).
+name: remfoundry
+services:
+  postgres:
+    image: postgres:18.7-trixie
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD:?}
+      REM_MIGRATOR_PASSWORD: ${REM_MIGRATOR_PASSWORD:?}
+      REM_APP_PASSWORD: ${REM_APP_PASSWORD:?}
+    volumes:
+      - /var/lib/remfoundry/postgres:/var/lib/postgresql
+      - ./postgres/init-roles.sh:/docker-entrypoint-initdb.d/10-init-roles.sh:ro
+      - ./postgres/roles.sql:/opt/remfoundry/roles.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d remfoundry"]
+      interval: 2s
+      retries: 60
+    # no ports: reachable only by the other containers
+
+  migrate:
+    image: remfoundry/api:${REM_VERSION:?}
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      REM_MIGRATOR_DATABASE_URL: postgresql+psycopg://rem_migrator:${REM_MIGRATOR_PASSWORD}@postgres:5432/remfoundry
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  api:
+    image: remfoundry/api:${REM_VERSION:?}
+    restart: unless-stopped
+    environment:
+      REM_APP_DATABASE_URL: postgresql+psycopg://rem_app:${REM_APP_PASSWORD}@postgres:5432/remfoundry
+      REM_PUBLIC_ORIGIN: http://localhost:3000
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  web:
+    image: remfoundry/web:${REM_VERSION:?}
+    restart: unless-stopped
+    depends_on: [api]
+    ports:
+      - "127.0.0.1:3000:3000"   # the one address; WSL forwards it to Windows localhost only
+
+  local-ai:                 # only with a model file: start.sh adds --profile ai
+    profiles: ["ai"]
+    image: ghcr.io/ggml-org/llama.cpp:server
+    restart: unless-stopped
+    command: ["-m", "/models/model.gguf", "--host", "0.0.0.0", "--port", "8080", "--jinja"]
+    volumes:
+      - /var/lib/remfoundry/models:/models:ro
+    # no ports: only the API will call it (M2)

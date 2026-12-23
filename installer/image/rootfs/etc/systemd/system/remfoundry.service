@@ -1,0 +1,15 @@
+[Unit]
+Description=Rem Foundry
+Requires=docker.service
+After=docker.service network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+WorkingDirectory=/opt/remfoundry
+ExecStart=/opt/remfoundry/bin/start.sh
+ExecStop=/usr/bin/docker compose --env-file /var/lib/remfoundry/.env --profile ai stop
+TimeoutStartSec=900
+
+[Install]
+WantedBy=multi-user.target

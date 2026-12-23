@@ -1,0 +1,120 @@
+// All interface text lives here so other languages can follow (assumption 8).
+// A German file must have the same shape: `const de: Messages = {...}`.
+
+export const en = {
+  product: "Rem Foundry",
+  common: {
+    back: "Back",
+    continue: "Continue",
+    loading: "Loading",
+    tryAgain: "Try again",
+    logOut: "Log out",
+    missing: "Missing",
+  },
+  start: {
+    headline: "Agentic operating system for manufacturing",
+    lead: "Your shop, running itself. You decide what matters.",
+    newUser: "New user",
+    logIn: "Log in",
+  },
+  login: {
+    title: "Welcome back",
+    email: "Email",
+    password: "Password",
+    submit: "Log in",
+    working: "Logging in",
+  },
+  newShop: {
+    count: (n: number, of: number) => `${n} of ${of}`,
+    questions: [
+      {
+        key: "shop_name",
+        text: () => "What is your machine shop called?",
+        hint: "Type the name",
+        chips: [] as string[],
+      },
+      {
+        key: "work_description",
+        text: (shop: string) => (shop ? `What kind of work does ${shop} do?` : "What kind of work do you do?"),
+        hint: "Describe it in a few words",
+        chips: ["Prototypes and small batches", "Aerospace parts", "Moulds and dies", "Repair and spare parts"],
+      },
+      {
+        key: "machines",
+        text: () => "Which machines do you run?",
+        hint: "Two 5-axis mills, one lathe",
+        chips: [] as string[],
+      },
+      {
+        key: "biggest_time_loss",
+        text: () => "What takes too much of your time?",
+        hint: "Anything you would like to hand over",
+        chips: ["Writing quotes", "Ordering material", "Planning the machining"],
+      },
+    ],
+    accountTitle: "Create your account",
+    accountLead: (shop: string) => `You will be the owner of ${shop}.`,
+    email: "Email",
+    name: "Your name",
+    password: "Password",
+    passwordHint: "At least 10 characters.",
+    submit: "Open my dashboard",
+    working: "Setting up your shop",
+  },
+  nav: {
+    label: "Main",
+    menu: "Menu",
+    home: "Home",
+    assets: "Assets",
+    workflows: "Workflows",
+    agents: "Agents",
+    tools: "Tools",
+    connectors: "Connectors",
+    record: "Shop record",
+    ai: "AI",
+    system: "System",
+  },
+  home: {
+    prompt: "What should run by itself?",
+    promptHint: "When a request for quote arrives…",
+    create: "Create",
+    yourIdea: "Your idea",
+    setupTitle: (shop: string) => `Get ${shop} ready`,
+    machinesAdded: (n: number) =>
+      n === 0 ? "No machines added yet." : n === 1 ? "1 machine added. Details are missing." : `${n} machines added. Details are missing.`,
+    steps: [
+      { key: "ai", name: "Check your AI", note: "AI runs on this computer. Nothing leaves your shop." },
+      { key: "email", name: "Connect email", note: "Gmail or Outlook, so requests arrive by themselves." },
+      { key: "assets", name: "Add your machines, materials and people", note: "" },
+      { key: "workflow", name: "Create your first workflow", note: "Describe a job, or build it step by step." },
+      { key: "backup", name: "Choose where backups go", note: "A folder or a USB drive." },
+    ],
+  },
+  notBuilt: {
+    title: (page: string) => page,
+    body: (milestone: string) => `This part is not built yet. It arrives in milestone ${milestone}.`,
+    badge: "Not built yet",
+  },
+  states: {
+    loadFailed: "This page could not load.",
+    loadFailedNext: "Check that Rem Foundry is running, then try again.",
+    noPermission: "Your role does not allow this page. Ask the shop owner.",
+  },
+  errors: {
+    login_failed: "That email and password do not match. Check both and try again.",
+    too_many_attempts: "Too many attempts. Wait 15 minutes, then try again.",
+    email_taken: "An account with this email exists already. Log in instead.",
+    email_invalid: "Enter a full email address, like you@yourshop.com.",
+    shop_name_required: "Enter a name to continue.",
+    name_required: "Enter your name.",
+    password_too_short: "Use at least 10 characters.",
+    no_shop: "This account does not belong to a shop.",
+    not_signed_in: "Please log in.",
+    no_permission: "Your role does not allow this.",
+    cross_site_blocked: "This request was blocked for safety. Reload the page and try again.",
+    network: "Rem Foundry cannot be reached. Check that it is running, then try again.",
+    unknown: "Something went wrong. Try again. If it keeps happening, contact support.",
+  } as Record<string, string>,
+};
+
+export type Messages = typeof en;
