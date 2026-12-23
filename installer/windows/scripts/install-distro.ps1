@@ -85,5 +85,6 @@ try {
     }
     Write-Result 'Rem Foundry did not start within 15 minutes. Restart the computer, then start setup again to repair.' 1
 } catch {
-    Write-Result "Setting up Rem Foundry failed: $($_.Exception.Message)" 1
+    Write-Result ("Setting up Rem Foundry failed: $($_.Exception.Message)`r`n`r`n" +
+        'Restart the computer, then start setup again. It continues where it stopped.') 1
 }

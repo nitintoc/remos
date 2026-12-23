@@ -8,7 +8,7 @@ For the person running the M0 trial. Write each result in the table in `docs/pac
   64-bit, at least 8 GB memory (16 GB better), 30 GB free on drive C:, and an account with
   administrator rights.
 - A USB drive (8 GB or more) with both files from `dist\`, side by side:
-  `RemFoundrySetup-0.0.1-trial5.exe` and `RemFoundrySetup-0.0.1-trial5-1.bin`.
+  `RemFoundrySetup-0.0.1-trial6.exe` and `RemFoundrySetup-0.0.1-trial6-1.bin`.
 - A phone to take photos of anything unexpected, and a clock to note times.
 
 Note before you start: Windows version (Settings â†’ System â†’ About), memory, graphics card, and the

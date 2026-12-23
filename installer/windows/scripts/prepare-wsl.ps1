@@ -25,7 +25,11 @@ try {
     $restart = $false
     foreach ($feature in 'VirtualMachinePlatform', 'Microsoft-Windows-Subsystem-Linux') {
         $state = (Get-WindowsOptionalFeature -Online -FeatureName $feature).State
-        if ($state -ne 'Enabled') {
+        if ($state -eq 'EnablePending') {
+            # Switched on earlier (for example by a setup run that stopped), but Windows has not
+            # restarted since: WSL 2 cannot work until it does.
+            $restart = $true
+        } elseif ($state -ne 'Enabled') {
             # Same as: dism.exe /online /enable-feature /featurename:<feature> /all /norestart
             $r = Enable-WindowsOptionalFeature -Online -FeatureName $feature -All -NoRestart
             if ($r.RestartNeeded) { $restart = $true }

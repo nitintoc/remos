@@ -81,6 +81,10 @@ sleep, power cut, Windows update, antivirus, other PCs.
   `Sysnative` only if it exists. Verified with a probe installer on the dev laptop: setup starts 32-bit
   PowerShell, and the script continues as 64-bit and sees WSL. Installing WSL on a PC without it is
   still untested.
+- trial4 on a real PC, no restart: "wsl --import ... failed with code -1". Most likely cause: the
+  failed trial2/trial3 runs had switched on Virtual Machine Platform, which waits for a restart
+  ("EnablePending"); prepare-wsl.ps1 did not treat that as needing a restart. Fixed in trial6. To be
+  confirmed after restarting that PC.
 - **Smart App Control** on the dev laptop blocked a freshly built, unsigned test installer
   ("An Application Control policy has blocked this file"). The trial installer may be blocked the same
   way on PCs with Smart App Control on. If so, signing must come before the pilot (question 4).
