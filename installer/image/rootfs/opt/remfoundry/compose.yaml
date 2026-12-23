@@ -11,7 +11,7 @@ services:
       REM_MIGRATOR_PASSWORD: ${REM_MIGRATOR_PASSWORD:?}
       REM_APP_PASSWORD: ${REM_APP_PASSWORD:?}
     volumes:
-      - /var/lib/remfoundry/postgres:/var/lib/postgresql
+      - pgdata:/var/lib/postgresql   # Docker volume: gets the postgres user's ownership
       - ./postgres/init-roles.sh:/docker-entrypoint-initdb.d/10-init-roles.sh:ro
       - ./postgres/roles.sql:/opt/remfoundry/roles.sql:ro
     healthcheck:
@@ -52,3 +52,6 @@ services:
     volumes:
       - /var/lib/remfoundry/models:/models:ro
     # no ports: only the API will call it (M2)
+
+volumes:
+  pgdata:

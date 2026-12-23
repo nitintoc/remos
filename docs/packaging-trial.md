@@ -1,6 +1,6 @@
 # Packaging trial (M0, spec 4.6): plan and results
 
-Status: **installer and image scripts written; image not built, installer not run, trial not run.** Results are filled in as each test is done. The decision goes into `docs/decisions/` at the end.
+Status: **image built and tested on the dev laptop (23 Dec 2026); installer compiled, not run; trial on other PCs not run.** Results are filled in as each test is done. The decision goes into `docs/decisions/` at the end.
 
 ## What the trial installer does
 1. Checks Windows 11, processor, memory, disk and graphics, and says in plain words whether the PC is suitable.
@@ -28,8 +28,8 @@ Output: `dist\RemFoundrySetup-<v>.exe` and its `.bin` parts, kept together.
 ## Open points found in the documentation (23 Dec 2026)
 - Microsoft does not document starting a distribution **before anyone logs in**; the S4U scheduled task is an experiment (question 1).
 - WSL distributions appear to be registered **per Windows user**. If a different account approves the installer's admin prompt, the distribution belongs to that account. Test with a standard user.
-- The **offline WSL `.msi`** file name on the WSL GitHub releases page was not confirmed; pick and pin it when building (question 6).
-- `wsl --import` is used with the gzip `.wsl` file; Microsoft documents `wsl --install --from-file` for `.wsl`. Check that import accepts it, otherwise switch.
+- Offline WSL installer: `wsl.3.0.5.0.x64.msi` (368 MB) from the WSL 3.0.5 release, checksum verified. Whether it installs with no network is still question 6.
+- ~~Does `wsl --import` accept the gzip `.wsl` file?~~ Yes: imported in 8 s on the dev laptop.
 - **Graphics in WSL**: the pages read say nothing about CUDA, Vulkan or Intel (question 2).
 - The image file is copied to Program Files and then imported, so it briefly needs twice its size on disk.
 
@@ -40,6 +40,37 @@ Output: `dist\RemFoundrySetup-<v>.exe` and its `.bin` parts, kept together.
 | Signing certificate | Decided for the trial: unsigned. Decide before M5 | Certificate or Azure Trusted Signing |
 | Local proxy program | Not chosen; the web app's rewrite is the one address for now | Decide before M5 (HTTPS for other PCs, spec 4.7) |
 | Small trial model | Any small GGUF model whose licence allows redistribution | Pick in the trial; the M2 model choice is separate |
+
+## Quick image test on the dev laptop (23 Dec 2026)
+Image `0.0.1-trial1` (780 MB) imported into WSL beside Ubuntu, without the installer. Laptop: Intel Iris Xe,
+16 GB RAM, WSL 3.0.5. Trial model: Qwen3-0.6B Q8_0 (Apache-2.0, 640 MB, checksum verified).
+
+| Check | Result |
+|---|---|
+| Import with `wsl --import` | Works, 8 s |
+| systemd and Docker start inside | Yes |
+| First start loads the saved containers offline and starts everything | Yes, after three fixes (below) |
+| Start again after WSL stopped the distribution | Yes, by itself in 39 s |
+| Windows browser reaches `http://localhost:3000` | Yes, while the distribution runs |
+| Browser tests (new shop, log out, log in; wrong password), wide and phone | 4 of 4 pass |
+| Local AI answers (CPU, no separate graphics card) | Yes, about 40 tokens/s with the 0.6B trial model |
+| API, AI ports reachable from Windows | No (correct). Only port 3000 is published |
+| Password file | `/var/lib/remfoundry/.env`, mode 600, root |
+| Windows drives visible inside | No (correct) |
+
+Fixes the test found: Postgres data folder had root-only permissions (now a Docker volume); the API
+container could not import the app (`PYTHONPATH`); `/etc/resolv.conf` cannot be removed during the build
+(now removed after export).
+
+Seen, not yet fixed: WSL prints "Failed to start the systemd user session for 'root'" on each command.
+Harmless for the app; look at it before the pilot.
+
+Important observation: **WSL stops the distribution a few seconds after the last command ends.** The
+installer's keep-alive task is therefore essential, and question 1 (start before login) decides whether
+Rem Foundry is reachable on a PC where nobody has logged in.
+
+Not tested here: the installer itself, restart and resume, the scheduled task, offline WSL install,
+sleep, power cut, Windows update, antivirus, other PCs.
 
 ## Questions, tests and results
 | # | Question (must work) | How it is tested | Result |

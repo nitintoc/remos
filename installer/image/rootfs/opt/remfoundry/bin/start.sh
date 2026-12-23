@@ -5,14 +5,13 @@
 #     /opt/remfoundry/images, so no internet is needed.
 #  3. Starts the containers and waits until they are healthy.
 set -euo pipefail
-umask 077
 state=/var/lib/remfoundry
-mkdir -p "$state/postgres" "$state/models"
+install -d -m 0755 "$state" "$state/models"
 version=$(cat /opt/remfoundry/VERSION)
 
 if [ ! -s "$state/.env" ]; then
   rnd() { head -c 24 /dev/urandom | base64 | tr '+/' '-_' | tr -d '='; }
-  tmp=$(mktemp "$state/.env.XXXXXX")
+  tmp=$(mktemp "$state/.env.XXXXXX")   # mktemp creates it readable by root only
   {
     echo "POSTGRES_SUPERUSER_PASSWORD=$(rnd)"
     echo "REM_MIGRATOR_PASSWORD=$(rnd)"
@@ -22,7 +21,7 @@ if [ ! -s "$state/.env" ]; then
   mv "$tmp" "$state/.env"
 fi
 # REM_VERSION follows the installed image, so an update switches containers.
-grep -v '^REM_VERSION=' "$state/.env" > "$state/.env.new" || true
+(umask 077; grep -v '^REM_VERSION=' "$state/.env" > "$state/.env.new" || true)
 echo "REM_VERSION=$version" >> "$state/.env.new"
 mv "$state/.env.new" "$state/.env"
 

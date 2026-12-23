@@ -19,7 +19,8 @@ RUN useradd --system --uid 10001 --home /nonexistent --shell /usr/sbin/nologin r
 COPY --from=build /opt/python /opt/python
 COPY --from=build /opt/remfoundry/backend /opt/remfoundry/backend
 WORKDIR /opt/remfoundry/backend
-ENV PATH=/opt/remfoundry/backend/.venv/bin:$PATH PYTHONDONTWRITEBYTECODE=1
+# The app package itself is not installed (uv sync --no-install-project), so put it on the path.
+ENV PATH=/opt/remfoundry/backend/.venv/bin:$PATH PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=/opt/remfoundry/backend
 USER rem
 EXPOSE 8000
 CMD ["uvicorn", "app.api.main:app", "--host", "0.0.0.0", "--port", "8000"]
