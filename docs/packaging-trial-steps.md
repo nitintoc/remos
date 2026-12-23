@@ -1,4 +1,4 @@
-﻿# Packaging trial: steps on a test PC
+# Packaging trial: steps on a test PC
 
 For the person running the M0 trial. Write each result in the table in `docs/packaging-trial.md`
 (or send screenshots). Takes about half a day per PC, most of it waiting.
