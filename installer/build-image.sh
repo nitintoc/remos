@@ -26,7 +26,9 @@ pull() {  # downloads can drop on some networks: try a few times
   done
   return 1
 }
-for img in "${third_party[@]}"; do pull "$img"; done
+base=(debian:trixie node:26.14.0-trixie-slim ghcr.io/astral-sh/uv:0.14.0)
+# Base images are pulled by name too, so their exact digests can be recorded below.
+for img in "${third_party[@]}" "${base[@]}"; do pull "$img"; done
 
 echo "== saving container images"
 docker save -o "$work/images/api.tar" "remfoundry/api:$version"
@@ -49,8 +51,9 @@ rm -f "$tarfile"
 echo "== versions"
 {
   echo "version=$version"
-  for img in "${third_party[@]}" debian:trixie node:26.14.0-trixie-slim ghcr.io/astral-sh/uv:0.14.0; do
-    echo "$img $(docker image inspect --format '{{index .RepoDigests 0}}' "$img" 2>/dev/null || echo unknown)"
+  for img in "${third_party[@]}" "${base[@]}"; do
+    digest=$(docker image inspect --format '{{index .RepoDigests 0}}' "$img" 2>/dev/null) || digest=unknown
+    echo "$img $digest"
   done
   docker run --rm "remfoundry/wsl:$version" sh -c 'dpkg-query -W docker-ce containerd.io docker-compose-plugin'
 } > "$dist/versions-$version.txt"
