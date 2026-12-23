@@ -72,6 +72,19 @@ Rem Foundry is reachable on a PC where nobody has logged in.
 Not tested here: the installer itself, restart and resume, the scheduled task, offline WSL install,
 sleep, power cut, Windows update, antivirus, other PCs.
 
+## Findings from the first installs on a test PC (23 Dec 2026)
+- trial2: "Preparing Windows failed: wsl.exe not recognized". Inno Setup 7 starts the **32-bit**
+  PowerShell, which cannot see `wsl.exe`, and the script did not install WSL when it was missing.
+- trial3: "Set current directory to C:\WINDOWS\Sysnative\... failed". Inno Setup checks paths with
+  file redirection off, where `Sysnative` does not exist.
+- trial4: PowerShell is started from `{sys}`. Each script restarts itself as 64-bit, using
+  `Sysnative` only if it exists. Verified with a probe installer on the dev laptop: setup starts 32-bit
+  PowerShell, and the script continues as 64-bit and sees WSL. Installing WSL on a PC without it is
+  still untested.
+- **Smart App Control** on the dev laptop blocked a freshly built, unsigned test installer
+  ("An Application Control policy has blocked this file"). The trial installer may be blocked the same
+  way on PCs with Smart App Control on. If so, signing must come before the pilot (question 4).
+
 ## Questions, tests and results
 | # | Question (must work) | How it is tested | Result |
 |---|---|---|---|

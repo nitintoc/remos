@@ -10,7 +10,10 @@ if ([Environment]::Is64BitOperatingSystem -and -not [Environment]::Is64BitProces
         if ($p.Value -is [System.Management.Automation.SwitchParameter]) { if ($p.Value) { $relaunch += "-$($p.Key)" } }
         else { $relaunch += "-$($p.Key)"; $relaunch += [string]$p.Value }
     }
-    & "$env:windir\Sysnative\WindowsPowerShell\v1.0\powershell.exe" @relaunch
+    # Sysnative exists only for 32-bit programs with redirection on; otherwise System32 is native.
+    $native = "$env:windir\Sysnative\WindowsPowerShell\v1.0\powershell.exe"
+    if (-not (Test-Path -LiteralPath $native)) { $native = "$env:windir\System32\WindowsPowerShell\v1.0\powershell.exe" }
+    & $native @relaunch
     exit $LASTEXITCODE
 }
 $ErrorActionPreference = 'Stop'
