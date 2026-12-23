@@ -34,8 +34,15 @@ function Write-Result([string]$text, [int]$code) {
     [IO.File]::WriteAllText($Out, $text, (New-Object Text.UTF8Encoding $false)); exit $code
 }
 function Invoke-Wsl([string[]]$wslArgs) {
-    & $wsl @wslArgs
-    if ($LASTEXITCODE -ne 0) { throw "wsl $($wslArgs -join ' ') failed with code $LASTEXITCODE" }
+    # Keep WSL's own message: it says why something failed. WSL_UTF8 makes it readable text.
+    $env:WSL_UTF8 = '1'
+    $ErrorActionPreference = 'Continue'   # stderr lines must not abort before the exit code is read
+    $output = (& $wsl @wslArgs 2>&1 | ForEach-Object { "$_" }) -join ' '
+    $code = $LASTEXITCODE
+    $ErrorActionPreference = 'Stop'
+    if ($code -ne 0) {
+        throw "wsl $($wslArgs -join ' ') failed with code ${code}: $($output.Trim())"
+    }
 }
 
 try {

@@ -1,4 +1,4 @@
-# Packaging trial: steps on a test PC
+﻿# Packaging trial: steps on a test PC
 
 For the person running the M0 trial. Write each result in the table in `docs/packaging-trial.md`
 (or send screenshots). Takes about half a day per PC, most of it waiting.
@@ -8,10 +8,10 @@ For the person running the M0 trial. Write each result in the table in `docs/pac
   64-bit, at least 8 GB memory (16 GB better), 30 GB free on drive C:, and an account with
   administrator rights.
 - A USB drive (8 GB or more) with both files from `dist\`, side by side:
-  `RemFoundrySetup-0.0.1-trial4.exe` and `RemFoundrySetup-0.0.1-trial4-1.bin`.
+  `RemFoundrySetup-0.0.1-trial5.exe` and `RemFoundrySetup-0.0.1-trial5-1.bin`.
 - A phone to take photos of anything unexpected, and a clock to note times.
 
-Note before you start: Windows version (Settings → System → About), memory, graphics card, and the
+Note before you start: Windows version (Settings â†’ System â†’ About), memory, graphics card, and the
 antivirus in use. These go into the "Test PCs" table.
 
 ## Test 1: install (questions 6 and 7)
@@ -19,7 +19,7 @@ antivirus in use. These go into the "Test PCs" table.
    the network on.)
 2. Copy both files from the USB drive to the desktop. Double-click the `.exe`.
 3. Windows warns "Windows protected your PC" because the trial is not signed: choose
-   **More info → Run anyway**. Approve the administrator prompt.
+   **More info â†’ Run anyway**. Approve the administrator prompt.
 4. Note what the suitability check says.
 5. If it says Windows must restart: let it restart, log in with the **same account**. Setup should
    continue by itself. Note whether it did.
@@ -52,10 +52,10 @@ Leave the PC on and logged in for a day (or a night). Open the app afterwards.
 **Pass:** it opens at once and your shop is there.
 
 ## Test 5: sleep, power cut, Windows update (question 5)
-1. **Sleep:** Start → Power → Sleep. Wake it after 10 minutes. Open the app.
+1. **Sleep:** Start â†’ Power â†’ Sleep. Wake it after 10 minutes. Open the app.
 2. **Power cut:** while the app is open, create something (log out and in is enough), then pull the
    power plug (laptop: hold the power button 10 seconds). Start again, log in, open the app.
-3. **Windows update:** Settings → Windows Update → install what is offered, restart. Open the app.
+3. **Windows update:** Settings â†’ Windows Update â†’ install what is offered, restart. Open the app.
 
 **Pass:** after each, the app opens and the shop and login still work.
 
@@ -73,7 +73,7 @@ Take a photo of the first 30 lines. They show whether the graphics card was foun
 
 ## Test 8: repair and remove
 1. Run the same setup file again. **Pass:** it finishes and your shop is still there.
-2. Settings → Apps → Rem Foundry → Uninstall. Answer **No** to deleting the shop's data.
+2. Settings â†’ Apps â†’ Rem Foundry â†’ Uninstall. Answer **No** to deleting the shop's data.
    Install again. **Pass:** your shop is still there.
 3. Uninstall again and answer **Yes**. **Pass:** `wsl -l` no longer lists RemFoundry.
 
