@@ -125,6 +125,7 @@ installer and without a model.
 | Files volume | `/var/lib/remfoundry/files`, owner `rem` (10001), mode 700, files under random names per shop |
 | File names in logs | none |
 | Search words in logs | **found**: the API access log printed `?q=...`. Fixed after this test (query strings are dropped from access lines, tests in `test_logs.py`); the image must be rebuilt to include the fix |
+| Rebuilt as `0.1.0-m1b` (commit 5b3e702) | healthy in about 25 s; browser tests 10 of 10; searches in assets and record leave no search words, query strings or file names in the logs |
 
 Not tested here: the installer itself (trial6 is pending on the real PC), the model and local AI,
 restart of Windows with the package installed.
