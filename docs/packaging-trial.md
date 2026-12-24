@@ -112,3 +112,19 @@ Also measured: install time, disk use, memory use when idle and while the AI ans
 
 ## If a required answer is no
 If it cannot be fixed within the trial: stop and recommend the prepared computer (the same image on a small Linux workstation), as spec 4.6 says.
+
+## M1 package test on the dev laptop (24 Dec 2026)
+Image `0.1.0-m1` (818 MB, commit b2e8b6f) imported beside Ubuntu as a test distribution, without the
+installer and without a model.
+
+| Check | Result |
+|---|---|
+| Import | 9 s |
+| First start to healthy | about 25 s; one start, migration 0002 ran |
+| Browser tests (new user, assets, paste, documents with a 12 MB file) | 10 of 10 pass, wide and phone |
+| Files volume | `/var/lib/remfoundry/files`, owner `rem` (10001), mode 700, files under random names per shop |
+| File names in logs | none |
+| Search words in logs | **found**: the API access log printed `?q=...`. Fixed after this test (query strings are dropped from access lines, tests in `test_logs.py`); the image must be rebuilt to include the fix |
+
+Not tested here: the installer itself (trial6 is pending on the real PC), the model and local AI,
+restart of Windows with the package installed.

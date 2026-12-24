@@ -9,6 +9,7 @@ from starlette.responses import Response
 from app.api import asset_routes, auth_routes, record_routes
 from app.core.config import get_settings
 from app.core.errors import AppError, InvalidInput, pydantic_code
+from app.core.logs import install_log_filters
 
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 
@@ -28,6 +29,7 @@ class SameOriginMiddleware(BaseHTTPMiddleware):
 
 
 def create_app() -> FastAPI:
+    install_log_filters()
     app = FastAPI(
         title=get_settings().product_name, docs_url=None, redoc_url=None, openapi_url=None
     )
