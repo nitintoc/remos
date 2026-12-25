@@ -129,3 +129,11 @@ installer and without a model.
 
 Not tested here: the installer itself (trial6 is pending on the real PC), the model and local AI,
 restart of Windows with the package installed.
+
+## M1 installer on real PCs (25 Dec 2026)
+`RemFoundrySetup-0.1.0-m1b` (image 0.1.0-m1b, small model included), reported by the product owner:
+- **New laptop:** installed and works, including the Assets page.
+- **Laptop with an earlier trial installed:** setup counted it as a repair, kept the old installation
+  and reported success, so the old version stayed. Updating an installation is milestone 5. Until then:
+  uninstall, answer Yes to deleting the data, restart, install. Proposed fix: setup stops with a plain
+  message when an older version is installed (not built yet).
