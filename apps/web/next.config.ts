@@ -10,12 +10,18 @@ const apiUrl = process.env.REM_API_URL ?? "http://127.0.0.1:8000";
 // larger file still arrives too large and is refused, never silently shortened to a valid size.
 const MAX_FILE_BYTES = 100 * 1024 * 1024;
 
+// AI answers on a processor take 10–60 seconds and may wait in the queue (section 8.1). Next cuts
+// proxied requests after 30 s by default, which the browser would show as "cannot be reached".
+// The API has its own limit per AI call (REM_LOCAL_AI_TIMEOUT_SECONDS, 300 s). When the browser
+// closes the request (Cancel), Next closes the API request too and the API stops the AI.
+const PROXY_TIMEOUT_MS = 10 * 60 * 1000;
+
 const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   poweredByHeader: false,
   output: "standalone", // self-contained server for the package image
-  experimental: { proxyClientMaxBodySize: MAX_FILE_BYTES + 1 },
+  experimental: { proxyClientMaxBodySize: MAX_FILE_BYTES + 1, proxyTimeout: PROXY_TIMEOUT_MS },
   async rewrites() {
     return [{ source: "/api/:path*", destination: `${apiUrl}/api/:path*` }];
   },

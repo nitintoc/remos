@@ -41,6 +41,7 @@ SEEDED_TABLES = [
     "outcomes",
     "suggestions",
     "ai_settings",
+    "ai_calls",
     "connections",
     "sessions",
 ]
@@ -324,6 +325,11 @@ def seed_shop(engine: Engine, label: str) -> dict[str, Row]:
         )
         rows["ai_settings"] = insert_row(
             c, "ai_settings", {"org_id": org, "providers": ["local"], "default_provider": "local"}
+        )
+        rows["ai_calls"] = insert_row(
+            c,
+            "ai_calls",
+            {"org_id": org, "purpose": "test", "provider": "local", "model": "m", "status": "ok"},
         )
         rows["connections"] = insert_row(c, "connections", {"org_id": org, "connector": "gmail"})
         token = secrets.token_bytes(32)

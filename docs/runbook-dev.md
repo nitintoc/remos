@@ -32,6 +32,8 @@ REM_APP_DATABASE_URL=postgresql+psycopg://rem_app:<REM_APP_PASSWORD>@127.0.0.1:5
 | Migrate | backend | `.venv/Scripts/python -m alembic upgrade head` |
 | API | backend | `.venv/Scripts/python -m uvicorn app.api.main:app --port 8000` |
 | Web | apps/web | `npm run dev` (http://localhost:3000) |
+| Backend checks in WSL | repo | `wsl -d Ubuntu-24.04 -- bash /mnt/c/<path>/remos/deploy/dev/test-wsl.sh` (pytest), `CHECK=lint` for ruff; pyright as below |
+| API in WSL | repo | `wsl -d Ubuntu-24.04 -- bash /mnt/c/<path>/remos/deploy/dev/api-wsl.sh`; stop with `docker rm -f remos-dev-api` |
 | Backend checks | backend | `py -m uv run ruff format --check . && py -m uv run ruff check . && npx pyright@1.1.414 && .venv/Scripts/python -m pytest` |
 | Web checks | apps/web | `npm run typecheck && npm run lint && npm run build` |
 | Browser tests | apps/web | `npm run test:e2e` (needs API and web running) |
@@ -41,6 +43,10 @@ REM_APP_DATABASE_URL=postgresql+psycopg://rem_app:<REM_APP_PASSWORD>@127.0.0.1:5
 Browser tests, two things to know:
 - Run them against a production build (`npm run build`, then `npm run start`). The dev server compiles pages on first visit, which can take longer than the tests wait, and its error badge can cover "Log out".
 - Each run has two deliberately wrong logins. After several runs the login lockout (10 failures per address in 15 minutes) answers "Too many attempts". That is the protection working: restart the API to clear it (the counter is kept in memory).
+
+Smart App Control (Windows 11) blocks the unsigned libpq DLL that psycopg loads ("An Application Control policy has blocked this file"). Then the API and database tests cannot run on Windows. Run them in WSL with the two scripts above: Postgres comes from deploy/dev/compose.yaml, Python runs in a container with the versions from uv.lock, uploaded files go to a Docker volume. The web app, pyright and the browser tests still run on Windows; WSL forwards 127.0.0.1:8000.
+
+Local AI for development: llama-server on 127.0.0.1:8090 with the model from docs/decisions/0008 (Qwen3.5-4B, `--reasoning off --jinja`, `-c 8192`). Without it the AI page says "Not running", and the AI browser tests check that message instead of an answer. On a processor, run the AI browser tests alone or with `--workers=1` if other tests time out: answers take 10 to 60 seconds and keep the cores busy.
 
 If PowerShell says "running scripts is disabled", use `npm.cmd` instead of `npm`, or run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once.
 

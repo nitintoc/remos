@@ -13,7 +13,10 @@ export class ApiError extends Error {
   }
 }
 
-export async function api<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
+export async function api<T>(
+  path: string,
+  init: { method?: string; body?: unknown; signal?: AbortSignal } = {},
+): Promise<T> {
   let res: Response;
   try {
     res = await fetch(`/api${path}`, {
@@ -22,9 +25,11 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
       headers: init.body === undefined ? undefined : { "Content-Type": "application/json" },
       body: init.body === undefined ? undefined : JSON.stringify(init.body),
       cache: "no-store",
+      signal: init.signal,
     });
   } catch {
-    throw new ApiError(0, "network");
+    // Aborting closes the connection; the server notices and stops the AI (Cancel button).
+    throw new ApiError(0, init.signal?.aborted ? "cancelled" : "network");
   }
   if (res.status === 204) return undefined as T;
   const data: unknown = await res.json().catch(() => null);
@@ -103,3 +108,13 @@ export type RecordRef = {
 };
 export type RecordEntry = RecordRef & { based_on: RecordRef[]; used_by: RecordRef[]; out_of_date: boolean; because: string[]; because_entries: RecordRef[] };
 export type OutOfDate = RecordRef & { because: string[] };
+
+export type AiStatus = {
+  local: { state: "ready" | "loading" | "not_running" | "not_installed"; model: string; runs_on: string };
+  providers: string[];
+  default_provider: string;
+  keep_files_inside: boolean;
+  intro_seen: boolean;
+  waiting: number;
+};
+export type AiTestAnswer = { answer: string; provider: string; model: string; seconds: number };

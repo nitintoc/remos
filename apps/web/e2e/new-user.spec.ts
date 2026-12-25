@@ -34,6 +34,11 @@ test("create a shop, log out and log in again", async ({ page }) => {
   await page.getByRole("button", { name: "Open my dashboard" }).click();
 
   await expect(page).toHaveURL(/\/home$/);
+  // The AI page opens over the dashboard the first time (section 11.4).
+  const intro = page.getByRole("dialog");
+  await expect(intro.getByRole("heading", { level: 1 })).toContainText("It runs on this computer. Nothing leaves your shop.");
+  await intro.getByRole("button", { name: "Continue" }).click();
+  await expect(intro).toBeHidden();
   await expect(page.getByRole("heading", { name: "Get Huber Präzision ready" })).toBeVisible();
   await expect(page.getByText("3 machines added. Details are missing.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Your idea: Writing quotes" })).toBeVisible();

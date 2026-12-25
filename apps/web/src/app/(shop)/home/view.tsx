@@ -2,13 +2,15 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { AiIntro } from "@/components/AiIntro";
 import { useSession } from "@/components/session";
 import { messages } from "@/lib/i18n";
 import styles from "./home.module.css";
 
 // Milestone 0 version of Home. Workflows, approvals, decisions and actions arrive in M3.
 // Setup steps that are not built yet say so instead of pretending to work.
-const MILESTONE: Record<string, string> = { ai: "2", email: "4", workflow: "3", backup: "5" };
+const MILESTONE: Record<string, string> = { email: "4", workflow: "3", backup: "5" };
+const OPEN: Record<string, string> = { ai: "/ai", assets: "/assets" };
 
 export default function Home() {
   const t = messages();
@@ -19,6 +21,7 @@ export default function Home() {
 
   return (
     <div className={`${styles.page} appear`}>
+      <AiIntro />
       <form onSubmit={(e) => e.preventDefault()} className={styles.prompt}>
         <label htmlFor="cmd" className="h1">{t.home.prompt}</label>
         <div className={styles.bar}>
@@ -52,7 +55,7 @@ export default function Home() {
                 {MILESTONE[s.key] ? (
                   <span className="quiet">{t.notBuilt.badge} · M{MILESTONE[s.key]}</span>
                 ) : (
-                  <Link href="/assets" className="btn btn-outline">{t.home.openAssets}</Link>
+                  <Link href={OPEN[s.key] ?? "/home"} className="btn btn-outline">{t.home.open[s.key]}</Link>
                 )}
               </li>
             );

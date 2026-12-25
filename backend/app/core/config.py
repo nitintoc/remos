@@ -1,6 +1,7 @@
 """Settings, read from environment variables with the prefix REM_."""
 
 from functools import lru_cache
+from typing import Literal
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -19,6 +20,12 @@ class Settings(BaseSettings):
     # Files (section 10.1). Stored under random names inside this folder, never under file names.
     file_store_dir: str = ".data/files"
     file_max_bytes: int = 100 * 1024 * 1024  # 100 MB (product owner default, M1)
+    # Local AI (section 8.1, docs/decisions/0008). The package points this at its local-ai
+    # service; for development, llama-server on this port. Empty means "not installed".
+    local_ai_url: str = "http://127.0.0.1:8090"
+    local_ai_model: str = "Qwen3.5-4B"  # display name of the bundled model file
+    local_ai_runs_on: Literal["processor", "graphics"] = "processor"
+    local_ai_timeout_seconds: float = 300
 
 
 @lru_cache

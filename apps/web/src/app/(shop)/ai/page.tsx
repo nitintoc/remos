@@ -1,9 +1,8 @@
-import { NotBuilt } from "@/components/States";
-import { messages } from "@/lib/i18n";
+import AiPage from "./view";
 
-// Not built yet; no data, so nothing to wait for, but it renders inside the client layout.
+// Status comes from the API in the browser; nothing to prerender.
 export const instant = false;
 
 export default function Page() {
-  return <NotBuilt title={messages().nav.ai} milestone="2" />;
+  return <AiPage />;
 }

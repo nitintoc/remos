@@ -10,6 +10,7 @@ from tests.shopdata import seed_shop, set_shop
 # Section 5.3 names the first seven. Versioned tables (rule 5: asset revisions,
 # and section 5.1: agent, tool and workflow versions) are append-only as well.
 APPEND_ONLY = [
+    "ai_calls",
     "decisions",
     "actions",
     "action_events",

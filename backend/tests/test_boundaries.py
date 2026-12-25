@@ -25,7 +25,7 @@ TABLE_OWNERS = {
     "tools": ["tools", "tool_tests"],
     "gate": ["actions", "action_events", "approvals", "approval_answers", "approval_rules"],
     "record": ["decisions", "links", "outcomes"],
-    "ai": ["ai_settings"],
+    "ai": ["ai_settings", "ai_calls"],
     "connectors": ["connections"],
 }
 SQL_USE = r"\b(?:from|into|update|join|table)\s+\"?{table}\"?\b"

@@ -3,10 +3,11 @@
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
-from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
-from starlette.responses import Response
+from starlette.datastructures import Headers
+from starlette.types import ASGIApp, Receive, Scope, Send
 
-from app.api import asset_routes, auth_routes, record_routes
+from app import ai
+from app.api import ai_routes, asset_routes, auth_routes, record_routes
 from app.core.config import get_settings
 from app.core.errors import AppError, InvalidInput, pydantic_code
 from app.core.logs import install_log_filters
@@ -14,18 +15,26 @@ from app.core.logs import install_log_filters
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 
 
-class SameOriginMiddleware(BaseHTTPMiddleware):
+class SameOriginMiddleware:
     """Protection against cross-site requests (section 13.2).
 
     Together with SameSite=Strict cookies: a request that changes something must
-    carry an Origin header equal to the app's own address."""
+    carry an Origin header equal to the app's own address.
 
-    async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
-        if request.method not in SAFE_METHODS:
-            origin = request.headers.get("origin")
+    Plain ASGI on purpose: Starlette's BaseHTTPMiddleware hides client disconnects
+    from routes, and then Cancel could not stop an AI call (section 8.1)."""
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] == "http" and scope["method"] not in SAFE_METHODS:
+            origin = Headers(scope=scope).get("origin")
             if origin != get_settings().public_origin:
-                return JSONResponse({"error": {"code": "cross_site_blocked"}}, status_code=403)
-        return await call_next(request)
+                response = JSONResponse({"error": {"code": "cross_site_blocked"}}, status_code=403)
+                await response(scope, receive, send)
+                return
+        await self.app(scope, receive, send)
 
 
 def create_app() -> FastAPI:
@@ -34,6 +43,11 @@ def create_app() -> FastAPI:
         title=get_settings().product_name, docs_url=None, redoc_url=None, openapi_url=None
     )
     app.add_middleware(SameOriginMiddleware)
+    cfg = get_settings()
+    local = ai.LocalProvider(
+        cfg.local_ai_url, cfg.local_ai_model, timeout_seconds=cfg.local_ai_timeout_seconds
+    )
+    app.state.ai = ai.AiAdapter([local])  # tests replace it with fakes
 
     @app.exception_handler(AppError)
     async def app_error(_: Request, exc: AppError) -> JSONResponse:
@@ -65,6 +79,7 @@ def create_app() -> FastAPI:
     app.include_router(auth_routes.router)
     app.include_router(asset_routes.router)
     app.include_router(record_routes.router)
+    app.include_router(ai_routes.router)
     return app
 
 

@@ -94,3 +94,6 @@ h2, .h2 { margin: 0; font-size: 22px; line-height: 1.25; font-weight: 500; lette
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* Dialogs (the first-start AI page) dim the page behind them. */
+dialog::backdrop { background: rgb(0 0 0 / 0.72); }

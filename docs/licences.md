@@ -16,6 +16,7 @@ Last checked 2026-12-23 from installed package metadata.
 | pydantic | 2.14.4 | MIT | backend |
 | pydantic-settings | 2.16.4 | MIT | backend |
 | argon2-cffi | 25.1.0 | MIT | backend |
+| httpx | 0.29.0 | BSD-3-Clause | backend (local AI; outside providers later) |
 | next | 16.5.3 | MIT | web |
 | react, react-dom | 19.3.1 | MIT | web |
 | geist (font files) | 1.10.0 | OFL-1.1 | web |
