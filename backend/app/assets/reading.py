@@ -39,6 +39,7 @@ RETRY_READER = "60 seconds"  # reader busy or not running
 RETRY_AI = "5 minutes"  # AI not answering
 MAX_TRIES = 3  # the same limit is in reading_claim
 RECOGNISE_CHARS = 6000
+READ_AGAIN = ("read_timeout", "read_failed")  # may pass on a second try; others would fail again
 BY_FILE_TYPE = {"model/step": "cad", "image/vnd.dxf": "drawing"}
 TYPES = ("purchase_order", "quote", "invoice", "delivery_note", "certificate", "drawing", "other")
 
@@ -350,10 +351,11 @@ def list_reads(conn: Connection) -> dict[str, dict[str, Any]]:
             "truncated, text_cut, blocks is not null as has_text, "
             "(state = 'read' and recognised_type is not null "
             " and recognised_type not in ('cad', 'drawing') and blocks is not null "
-            " and suggested_at is null and suggest_tries < :max) as finding_facts "
+            " and suggested_at is null and suggest_tries < :max) as finding_facts, "
+            "(state = 'unreadable' and error = any(cast(:again as text[]))) as can_read_again "
             "from document_reads"
         ),
-        {"max": MAX_TRIES},
+        {"max": MAX_TRIES, "again": list(READ_AGAIN)},
     ).mappings()
     return {
         str(r["file_id"]): {
@@ -364,6 +366,25 @@ def list_reads(conn: Connection) -> dict[str, dict[str, Any]]:
         }
         for r in rows
     }
+
+
+def read_again(conn: Connection, file_id: UUID) -> None:
+    """Puts a document back in the queue when reading may succeed on a second try."""
+    row = conn.execute(
+        text("select state, error from document_reads where file_id = :f for update"),
+        {"f": file_id},
+    ).first()
+    if row is None:
+        raise AppError("not_found", status=404)
+    if row.state != "unreadable" or row.error not in READ_AGAIN:
+        raise AppError("cannot_read_again", status=409)
+    conn.execute(
+        text(
+            "update document_reads set state = 'waiting', error = null, finished_at = null, "
+            "claimed_at = null, next_try_at = now() where file_id = :f"
+        ),
+        {"f": file_id},
+    )
 
 
 def read_text(conn: Connection, file_id: UUID) -> dict[str, Any]:

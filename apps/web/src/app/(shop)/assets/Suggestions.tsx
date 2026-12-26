@@ -30,6 +30,7 @@ export function FoundInDocuments({ version, onChanged }: { version: number; onCh
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
   const [note, setNote] = useState("");
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let live = true;
@@ -40,7 +41,7 @@ export function FoundInDocuments({ version, onChanged }: { version: number; onCh
     return () => {
       live = false;
     };
-  }, [version]);
+  }, [version, attempt]);
 
   async function answer(s: Suggestion, how: "accept" | "ignore") {
     setBusy(s.id);
@@ -58,9 +59,19 @@ export function FoundInDocuments({ version, onChanged }: { version: number; onCh
 
   return (
     <div className={styles.found}>
-      <h3 className={styles.formTitle}>{t.documents.foundTitle}</h3>
+      <h3 className={styles.formTitle}>
+        {t.documents.foundTitle}
+        {items && items.length > 0 && <span className="quiet"> ({items.length})</span>}
+      </h3>
       <div role="status" aria-live="polite">{note && <p className="quiet" style={{ margin: 0 }}>{note}</p>}</div>
-      {error && <p role="alert" className="error" style={{ margin: 0 }}>{error}</p>}
+      {error && (
+        <div className={styles.row}>
+          <p role="alert" className="error" style={{ margin: 0 }}>{error}</p>
+          <button type="button" className="btn btn-outline" onClick={() => { setError(""); setAttempt((n) => n + 1); }}>
+            {t.found.retry}
+          </button>
+        </div>
+      )}
       {items === null ? null : items.length === 0 ? (
         <p className="quiet" style={{ margin: 0 }}>{f.none}</p>
       ) : (

@@ -149,6 +149,13 @@ export default function AssetsPage() {
               <p className="quiet" style={{ margin: 0 }}>{t.assets.empty(t.assets.kinds[kind]!.toLowerCase())}</p>
             ) : (
               <AssetTable kind={kind} rows={rows} machines={machines} reads={reads}
+                onReadAgain={(a) => {
+                  setNote("");
+                  api(`/documents/${a.file_id}/read-again`, { method: "POST" }).then(
+                    () => { setNote(t.reading.readingAgain(a.name)); reload(); },
+                    (err: unknown) => setError(errorText(err instanceof ApiError ? err.code : "unknown")),
+                  );
+                }}
                 onText={(a) => { setNote(""); setPanel({ kind, mode: "text", asset: a }); }}
                 onEdit={(a) => { setNote(""); setPanel({ kind, mode: "edit", asset: a }); }}
                 onHistory={(a) => { setNote(""); setPanel({ kind, mode: "history", asset: a }); }} />
@@ -162,9 +169,9 @@ export default function AssetsPage() {
   );
 }
 
-function AssetTable({ kind, rows, machines, reads, onText, onEdit, onHistory }: {
+function AssetTable({ kind, rows, machines, reads, onReadAgain, onText, onEdit, onHistory }: {
   kind: Kind; rows: Asset[]; machines: Asset[]; reads: Record<string, DocumentRead>;
-  onText: (a: Asset) => void; onEdit: (a: Asset) => void; onHistory: (a: Asset) => void;
+  onReadAgain: (a: Asset) => void; onText: (a: Asset) => void; onEdit: (a: Asset) => void; onHistory: (a: Asset) => void;
 }) {
   const t = messages();
   const editable = EDITABLE.includes(kind);
@@ -204,6 +211,11 @@ function AssetTable({ kind, rows, machines, reads, onText, onEdit, onHistory }: 
                 {kind === "document" && a.file_id && canShowText(reads[a.file_id]) && (
                   <button type="button" className="btn-link" onClick={() => onText(a)} aria-label={`${t.reading.show}: ${a.name}`}>
                     {t.reading.show}
+                  </button>
+                )}
+                {kind === "document" && a.file_id && reads[a.file_id]?.can_read_again && (
+                  <button type="button" className="btn-link" onClick={() => onReadAgain(a)} aria-label={`${t.reading.again}: ${a.name}`}>
+                    {t.reading.again}
                   </button>
                 )}
                 {editable && (

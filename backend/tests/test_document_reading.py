@@ -413,3 +413,57 @@ def test_an_archived_document_is_found_only_when_asked(
     assert search(client, "PO-4471") == []
     r = client.get("/api/assets", params={"q": "PO-4471", "include_archived": "true"})
     assert [d["file_id"] for d in r.json()["items"]] == [file_id]
+
+
+# "Read again" (M2 step 7.5): only for failures that may pass on a second try.
+
+
+@pytest.mark.parametrize("code", ["read_timeout", "read_failed"])
+def test_a_document_that_failed_for_a_passing_reason_can_be_read_again(
+    client: TestClient, code: str
+) -> None:
+    new_shop(client)
+    file_id = upload(client, "PO.pdf", PDF)
+    adapter = ai.AiAdapter([FakeProvider(replies=[kind("quote")])])
+    run_all(FakeReader(ReadResult(error=code)), adapter)
+    assert reads(client)[file_id]["can_read_again"] is True
+    r = client.post(f"/api/documents/{file_id}/read-again")
+    assert r.status_code == 200, r.text
+    assert reads(client)[file_id]["state"] == "waiting"
+    run_all(FakeReader(), adapter)
+    state = reads(client)[file_id]
+    assert (state["state"], state["error"], state["recognised_type"]) == ("read", None, "quote")
+    assert document(client, file_id)["data"]["status"] == "read"
+
+
+@pytest.mark.parametrize("code", ["unreadable", "no_text", "not_readable_type"])
+def test_a_document_that_would_fail_again_is_not_read_again(client: TestClient, code: str) -> None:
+    new_shop(client)
+    file_id = upload(client, "PO.pdf", PDF)
+    run_all(FakeReader(ReadResult(error=code)), ai.AiAdapter([FakeProvider()]))
+    assert reads(client)[file_id]["can_read_again"] is False
+    r = client.post(f"/api/documents/{file_id}/read-again")
+    assert (r.status_code, r.json()["error"]["code"]) == (409, "cannot_read_again")
+
+
+def test_a_document_that_was_read_is_not_read_again(client: TestClient) -> None:
+    new_shop(client)
+    file_id = upload(client, "PO.pdf", PDF)
+    run_all(FakeReader(), ai.AiAdapter([FakeProvider(replies=[kind("quote")])]))
+    r = client.post(f"/api/documents/{file_id}/read-again")
+    assert (r.status_code, r.json()["error"]["code"]) == (409, "cannot_read_again")
+
+
+def test_every_member_may_read_again_but_not_in_another_shop(
+    client: TestClient, app_engine: Engine
+) -> None:
+    from tests.people import add_person, as_person
+
+    new_shop(client)
+    file_id = upload(client, "PO.pdf", PDF)
+    run_all(FakeReader(ReadResult(error="read_timeout")), ai.AiAdapter([FakeProvider()]))
+    member = as_person(client, add_person(app_engine, org_id(client), "member"))
+    client.post("/api/auth/logout")
+    new_shop(client)
+    assert client.post(f"/api/documents/{file_id}/read-again").status_code == 404
+    assert member.post(f"/api/documents/{file_id}/read-again").status_code == 200

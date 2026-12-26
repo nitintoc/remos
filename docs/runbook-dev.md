@@ -56,6 +56,8 @@ Browser tests, two things to know:
 
 Smart App Control (Windows 11) blocks the unsigned libpq DLL that psycopg loads ("An Application Control policy has blocked this file"). Then the API and database tests cannot run on Windows. Run them in WSL with the two scripts above: Postgres comes from deploy/dev/compose.yaml, Python runs in a container with the versions from uv.lock, uploaded files go to a Docker volume. The web app, pyright and the browser tests still run on Windows; WSL forwards 127.0.0.1:8000.
 
+Document browser tests (e2e/documents.spec.ts) need the document reader (reader-wsl.sh) and the local AI, and take about 2 minutes: run them with `--workers=1`. The reading queue serves every shop in a database, so two APIs that each read documents must not share one: give a second API (for example one for browser tests) its own database, otherwise each takes the other's documents without having their files and marks them "Cannot be read".
+
 Local AI for development: llama-server on 127.0.0.1:8090 with the model from docs/decisions/0008 (Qwen3.5-4B, `--reasoning off --jinja`, `-c 8192`). Without it the AI page says "Not running", and the AI browser tests check that message instead of an answer. On a processor, run the AI browser tests alone or with `--workers=1` if other tests time out: answers take 10 to 60 seconds and keep the cores busy.
 
 If PowerShell says "running scripts is disabled", use `npm.cmd` instead of `npm`, or run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once.

@@ -18,6 +18,7 @@ export type DocumentRead = {
   text_cut: boolean;
   has_text: boolean;
   finding_facts: boolean;
+  can_read_again: boolean;
 };
 
 type Block = { page: number; to_page: number | null; text: string };
@@ -66,6 +67,7 @@ export function readWords(read: DocumentRead | undefined): { status: string; typ
     : read.state === "reading" ? t.reading
     : read.recognising ? t.recognising
     : read.finding_facts ? t.findingFacts
+    : read.truncated && read.read_pages !== null && read.pages !== null ? t.readPart(read.read_pages, read.pages)
     : t.read;
   return {
     status,

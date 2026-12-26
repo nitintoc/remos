@@ -20,7 +20,9 @@
   failed tries, five minutes apart, leave the text kept and the type "not recognised".
 - The document asset gets one new revision when the outcome is known, by the shop's system
   actor. "What was read" has the same permission as downloading: every member of the shop.
+- **Read again** (step 7.5): any member, only after "took too long" or "could not finish". A
+  damaged file, one without text or an unread type would fail the same way, so it is refused.
 
-**Not tested**: the loop running inside the real API with the real reader and the real local
-AI together (each part is tested on its own), many documents uploaded at once, and the API
-being stopped in the middle of a read on a real computer.
+**Not tested**: many documents uploaded at once, and the API being stopped in the middle of a
+read on a real computer. (The loop with the real reader and local AI is covered by the browser
+tests in e2e/documents.spec.ts since step 7.5.)

@@ -2,7 +2,7 @@
 
 from app.assets.files import Download, document_revision_for_file, open_file
 from app.assets.reader import ReaderClient, ReadResult, TextBlock
-from app.assets.reading import list_reads, read_text
+from app.assets.reading import list_reads, read_again, read_text
 from app.assets.reading import loop as reading_loop
 from app.assets.service import (
     add_asset,
@@ -25,6 +25,7 @@ __all__ = [
     "ReaderClient",
     "TextBlock",
     "list_reads",
+    "read_again",
     "read_text",
     "reading_loop",
     "accept_suggestion",

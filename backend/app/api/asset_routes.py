@@ -149,6 +149,14 @@ def document_text(file_id: UUID, p: Signed) -> dict[str, Any]:
         return assets.read_text(conn, file_id)
 
 
+@router.post("/documents/{file_id}/read-again")
+def read_document_again(file_id: UUID, p: Signed) -> dict[str, Any]:
+    """Every member may (step 7.5 defaults), only after a failure that may pass next time."""
+    with org_transaction(p.org_id, p.user_id) as conn:
+        assets.read_again(conn, file_id)
+        return {"ok": True}
+
+
 @router.get("/suggestions")
 def list_suggestions(p: Signed) -> dict[str, Any]:
     with org_transaction(p.org_id, p.user_id) as conn:
