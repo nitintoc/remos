@@ -112,3 +112,20 @@ def test_only_ai_module_talks_to_providers(module: str) -> None:
     for path in _files(module):
         for name, _ in _imports(path):
             assert name.split(".")[0] not in AI_SDKS, f"{path} imports {name}"
+
+
+def test_only_the_sandbox_runner_has_docker_access() -> None:
+    """SPEC 9.5: Docker access is as strong as administrator rights. Only the sandbox runner gets
+    the Docker socket; the API and worker never do, and backend code never calls Docker."""
+    repo = Path(__file__).resolve().parents[2]
+    compose = (repo / "installer/image/rootfs/opt/remfoundry/compose.yaml").read_text("utf-8")
+    services = compose.split("\nservices:\n", 1)[1].split("\nnetworks:\n", 1)[0]
+    blocks = re.split(r"\n(?=  [a-z][a-z-]*:)", services)
+    assert len(blocks) >= 6  # postgres, migrate, api, sandbox, web, local-ai
+    with_socket = [b.split(":", 1)[0].strip() for b in blocks if "docker.sock" in b]
+    assert with_socket == ["sandbox"], with_socket
+    api_script = (repo / "deploy/dev/api-wsl.sh").read_text("utf-8")
+    assert "docker.sock" not in api_script
+    for path in (repo / "backend/app").rglob("*.py"):
+        source = path.read_text("utf-8")
+        assert "docker.sock" not in source and '"docker"' not in source, path

@@ -3,6 +3,7 @@
 from functools import lru_cache
 from typing import Literal
 
+from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -29,6 +30,11 @@ class Settings(BaseSettings):
     # CAD analyzer (section 9.2): limits for the separate reader process.
     cad_timeout_seconds: float = 60
     cad_memory_mb: int = 2048
+    # Sandbox runner for script tools (section 9.5). Empty means not installed: scripts do not
+    # run (rule 11). The secret comes from the protected settings file only.
+    sandbox_url: str = ""
+    sandbox_secret: SecretStr = SecretStr("")
+    sandbox_timeout_seconds: float = 10
 
 
 @lru_cache

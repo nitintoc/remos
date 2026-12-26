@@ -4,6 +4,9 @@
 FROM debian:trixie
 
 ARG DEBIAN_FRONTEND=noninteractive
+# gVisor for the sandbox (SPEC 9.5), the release tested in M2 (docs/decisions/0008, 0012).
+# runsc install registers it with Docker in /etc/docker/daemon.json.
+ARG GVISOR_RELEASE=20261225
 RUN apt-get update \
  && apt-get install -y --no-install-recommends systemd systemd-sysv dbus ca-certificates curl gnupg \
  && install -m 0755 -d /etc/apt/keyrings \
@@ -11,7 +14,11 @@ RUN apt-get update \
  && echo "deb [arch=amd64 signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/debian trixie stable" \
       > /etc/apt/sources.list.d/docker.list \
  && apt-get update \
- && apt-get install -y --no-install-recommends docker-ce docker-ce-cli containerd.io docker-compose-plugin \
+ && apt-get install -y --no-install-recommends docker-ce docker-ce-cli containerd.io docker-compose-plugin zstd \
+ && GVISOR=https://storage.googleapis.com/gvisor/releases/release/${GVISOR_RELEASE}/x86_64 \
+ && cd /tmp && curl -fsSLO "$GVISOR/gvisor.tar.zstd" && curl -fsSLO "$GVISOR/gvisor.tar.zstd.sha512" \
+ && sha512sum -c gvisor.tar.zstd.sha512 && tar --zstd -xf gvisor.tar.zstd -C /usr/local/bin \
+ && rm -f gvisor.tar.zstd gvisor.tar.zstd.sha512 && /usr/local/bin/runsc install \
  && apt-get purge -y gnupg curl && apt-get autoremove -y \
  && rm -rf /var/lib/apt/lists/*
 

@@ -23,6 +23,9 @@ Last checked 2026-12-26 from installed package metadata; Open CASCADE and FreeIm
 | FreeImage (bundled in the wheel above) | 3.x | GPL-2.0 or GPL-3.0 or FreeImage Public License 1.0 (we take GPL-3.0, which AGPL-3.0 section 13 allows) | backend. The reader never loads images; FreeImage 3.18 is no longer maintained upstream |
 | Other libraries bundled in the OCP wheel: OpenEXR/IlmBase 2.2, libraw, jasper, jxrlib, openjpeg, libtiff, libpng, libjpeg, libwebp, lcms2, freetype, fontconfig, fmt, bzip2, xz, libuuid, libgomp | as bundled | **not yet checked one by one**; to be covered by the full report before M5 | backend |
 | libgl1 (Debian package, needed to import OCP) | trixie | MIT-style (Mesa/libglvnd) | API image |
+| gVisor (runsc, containerd-shim-runsc-v1) | release-20261225.0 | Apache-2.0 | WSL image (sandbox runtime, M2) |
+| docker-cli (Debian package) | 26.1.5+dfsg1 | Apache-2.0 | sandbox runner image |
+| python:3.12-slim-trixie (base of both sandbox images) | 3.12 | PSF-2.0 and Debian package licences | sandbox images |
 | next | 16.5.3 | MIT | web |
 | react, react-dom | 19.3.1 | MIT | web |
 | geist (font files) | 1.10.0 | OFL-1.1 | web |

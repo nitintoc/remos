@@ -34,10 +34,26 @@ services:
     environment:
       REM_APP_DATABASE_URL: postgresql+psycopg://rem_app:${REM_APP_PASSWORD}@postgres:5432/remfoundry
       REM_PUBLIC_ORIGIN: http://localhost:3000
+      REM_SANDBOX_URL: http://sandbox:8100
+      REM_SANDBOX_SECRET: ${REM_SANDBOX_SECRET:?}
     volumes:
       - files:/var/lib/remfoundry/files   # uploaded files under random names (owner uid 10001)
+    networks: [default, sandbox]
     depends_on:
       migrate: { condition: service_completed_successfully }
+
+  sandbox:                  # runs user scripts in throw-away gVisor boxes (spec 9.5)
+    image: remfoundry/sandbox-runner:${REM_VERSION:?}
+    restart: unless-stopped
+    environment:
+      REM_SANDBOX_SECRET: ${REM_SANDBOX_SECRET:?}
+      REM_SANDBOX_IMAGE: remfoundry/sandbox-python:${REM_VERSION:?}
+      REM_SANDBOX_HOST: 0.0.0.0
+      REM_SANDBOX_PORT: "8100"
+    volumes:
+      # Docker access is as strong as administrator rights: only this service has it.
+      - /var/run/docker.sock:/var/run/docker.sock
+    networks: [sandbox]     # internal: only the API reaches it; no way out
 
   web:
     image: remfoundry/web:${REM_VERSION:?}
@@ -54,6 +70,10 @@ services:
     volumes:
       - /var/lib/remfoundry/models:/models:ro
     # no ports: only the API will call it (M2)
+
+networks:
+  sandbox:
+    internal: true
 
 volumes:
   pgdata:

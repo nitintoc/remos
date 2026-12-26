@@ -18,6 +18,12 @@ anything that needs 19 must not be used.
 3. In Ubuntu: `bash /mnt/c/Users/<you>/remos/deploy/dev/install-docker.sh`. The first run switches on systemd and asks you to run `wsl --shutdown` in Windows; open Ubuntu and run it again.
 4. In Ubuntu: `bash deploy/dev/make-env.sh` writes `deploy/dev/.env` with random passwords.
 5. `docker compose -f deploy/dev/compose.yaml --env-file deploy/dev/.env up -d`
+6. For script tools (M2), gVisor: in PowerShell, `wsl -d Ubuntu-24.04 -u root -- bash` and there
+   run the pinned release from docs/decisions/0012 (download `gvisor.tar.zstd` and its `.sha512`
+   from `storage.googleapis.com/gvisor/releases/release/20261225/x86_64`, `sha512sum -c`, unpack
+   into /usr/local/bin, `runsc install`, `systemctl restart docker`). **Restarting Docker stops
+   every running container**: start Postgres, local AI and the API again afterwards.
+   `bash deploy/dev/make-env.sh` adds `REM_SANDBOX_SECRET` to an existing `.env`.
 
 ## Environment for the API and migrations
 The tests do not need these; the API and `alembic` do.
@@ -34,6 +40,8 @@ REM_APP_DATABASE_URL=postgresql+psycopg://rem_app:<REM_APP_PASSWORD>@127.0.0.1:5
 | Web | apps/web | `npm run dev` (http://localhost:3000) |
 | Backend checks in WSL | repo | `wsl -d Ubuntu-24.04 -- bash /mnt/c/<path>/remos/deploy/dev/test-wsl.sh` (pytest), `CHECK=lint` for ruff; pyright as below |
 | API in WSL | repo | `wsl -d Ubuntu-24.04 -- bash /mnt/c/<path>/remos/deploy/dev/api-wsl.sh` in its own window; keep it open (WSL stops Ubuntu when its last window closes); Ctrl+C stops it |
+| Sandbox in WSL | repo | `wsl -d Ubuntu-24.04 -- bash /mnt/c/<path>/remos/deploy/dev/sandbox-wsl.sh` in its own window, before the API; without it script tools answer "not available" |
+| Sandbox checks in WSL | repo | `wsl -d Ubuntu-24.04 -- bash /mnt/c/<path>/remos/deploy/dev/sandbox-test-wsl.sh` (pytest with real gVisor), `CHECK=lint` for ruff; pyright: `npx pyright@1.1.414` in sandbox-runner |
 | Backend checks | backend | `py -m uv run ruff format --check . && py -m uv run ruff check . && npx pyright@1.1.414 && .venv/Scripts/python -m pytest` |
 | Web checks | apps/web | `npm run typecheck && npm run lint && npm run build` |
 | Browser tests | apps/web | `npm run test:e2e` (needs API and web running) |

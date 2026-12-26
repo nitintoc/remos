@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds dist/remfoundry-<version>.wsl on a Linux machine with Docker (WSL 2 or CI).
 #   bash installer/build-image.sh
-# Steps: build the api and web containers, save all four container images, build the WSL image
+# Steps: build the api, web and sandbox containers, save all container images, build the WSL image
 # around them, export it as a gzip tar named .wsl, and record versions and digests.
 # UNTESTED: not run yet (no Linux build machine on the dev PC, see docs/packaging-trial.md).
 set -euo pipefail
@@ -19,6 +19,8 @@ third_party=(postgres:18.7-trixie ghcr.io/ggml-org/llama.cpp:server)
 echo "== containers"
 docker build -f installer/containers/api.Dockerfile -t "remfoundry/api:$version" .
 docker build -f installer/containers/web.Dockerfile -t "remfoundry/web:$version" .
+docker build -t "remfoundry/sandbox-runner:$version" sandbox-runner
+docker build -t "remfoundry/sandbox-python:$version" sandbox-runner/image
 pull() {  # downloads can drop on some networks: try a few times
   for attempt in 1 2 3 4 5; do
     docker pull "$1" && return 0
@@ -26,13 +28,15 @@ pull() {  # downloads can drop on some networks: try a few times
   done
   return 1
 }
-base=(debian:trixie node:26.14.0-trixie-slim ghcr.io/astral-sh/uv:0.14.0)
+base=(debian:trixie node:26.14.0-trixie-slim ghcr.io/astral-sh/uv:0.14.0 python:3.12-slim-trixie)
 # Base images are pulled by name too, so their exact digests can be recorded below.
 for img in "${third_party[@]}" "${base[@]}"; do pull "$img"; done
 
 echo "== saving container images"
 docker save -o "$work/images/api.tar" "remfoundry/api:$version"
 docker save -o "$work/images/web.tar" "remfoundry/web:$version"
+docker save -o "$work/images/sandbox-runner.tar" "remfoundry/sandbox-runner:$version"
+docker save -o "$work/images/sandbox-python.tar" "remfoundry/sandbox-python:$version"
 docker save -o "$work/images/postgres.tar" "${third_party[0]}"
 docker save -o "$work/images/local-ai.tar" "${third_party[1]}"
 

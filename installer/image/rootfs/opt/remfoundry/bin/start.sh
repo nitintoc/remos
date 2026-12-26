@@ -17,8 +17,16 @@ if [ ! -s "$state/.env" ]; then
     echo "REM_MIGRATOR_PASSWORD=$(rnd)"
     echo "REM_APP_PASSWORD=$(rnd)"
     echo "REM_SESSION_SECRET=$(rnd)"
+    echo "REM_SANDBOX_SECRET=$(head -c 32 /dev/urandom | base64 | tr '+/' '-_' | tr -d '=')"
   } > "$tmp"
   mv "$tmp" "$state/.env"
+fi
+# Added in M2: the shared secret between the API and the sandbox runner. Installations from M1
+# get it on their first start after the update.
+if ! grep -q '^REM_SANDBOX_SECRET=' "$state/.env"; then
+  rnd() { head -c 32 /dev/urandom | base64 | tr '+/' '-_' | tr -d '='; }
+  (umask 077; cp "$state/.env" "$state/.env.new"; echo "REM_SANDBOX_SECRET=$(rnd)" >> "$state/.env.new")
+  mv "$state/.env.new" "$state/.env"
 fi
 # REM_VERSION follows the installed image, so an update switches containers.
 (umask 077; grep -v '^REM_VERSION=' "$state/.env" > "$state/.env.new" || true)

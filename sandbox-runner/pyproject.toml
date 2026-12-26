@@ -1,0 +1,27 @@
+[project]
+name = "remfoundry-sandbox-runner"
+version = "0.0.1"
+description = "Runs Rem Foundry user scripts in throw-away gVisor boxes"
+license = "AGPL-3.0-only"
+requires-python = ">=3.12,<3.13"
+dependencies = []  # standard library only; Docker's command line client comes from the image
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S", "SIM", "N"]
+ignore = ["S101", "S603", "S607"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S105", "S106"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.pyright]
+include = ["sandbox_runner", "image"]
+typeCheckingMode = "strict"
+pythonVersion = "3.12"
+pythonPlatform = "Linux"
