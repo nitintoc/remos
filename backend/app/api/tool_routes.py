@@ -2,6 +2,7 @@
 
 Every role may do all of it (product owner, docs/decisions/0010)."""
 
+from dataclasses import replace
 from typing import Annotated, Any
 from uuid import UUID
 
@@ -40,9 +41,19 @@ class ActiveIn(BaseModel):
     version: int = Field(ge=1)
 
 
-def _load(p: Principal, tool_id: UUID) -> tools.ToolVersion:
+def _load(
+    p: Principal, tool_id: UUID, values: dict[str, Any]
+) -> tuple[tools.ToolVersion, dict[str, Any], list[str]]:
+    """The tool version and its checked inputs, with files opened in this shop. The run itself
+    happens after this transaction, so no database connection waits on the tool."""
     with org_transaction(p.org_id, p.user_id) as conn:
-        return tools.get_version(conn, tool_id)
+        tool = tools.get_version(conn, tool_id)
+        inputs, sources = tools.prepare_inputs(conn, tool.definition, values)
+    return tool, inputs, sources
+
+
+def _with_sources(run: tools.ToolRun, sources: list[str]) -> tools.ToolRun:
+    return replace(run, source_revisions=list(dict.fromkeys([*sources, *run.source_revisions])))
 
 
 def _result(tool: tools.ToolVersion, run: tools.ToolRun) -> dict[str, Any]:
@@ -62,6 +73,7 @@ def _result(tool: tools.ToolVersion, run: tools.ToolRun) -> dict[str, Any]:
 @router.get("")
 def list_tools(p: Signed) -> dict[str, list[dict[str, Any]]]:
     with org_transaction(p.org_id, p.user_id) as conn:
+        tools.ensure_builtins(conn, p.org_id)  # also for shops made before a built-in existed
         items = tools.list_tools(conn)
     return {
         "own": [t for t in items if t["origin"] != "builtin"],
@@ -71,7 +83,8 @@ def list_tools(p: Signed) -> dict[str, list[dict[str, Any]]]:
 
 @router.get("/versions/{tool_id}")
 def get_version(tool_id: UUID, p: Signed) -> dict[str, Any]:
-    tool = _load(p, tool_id)
+    with org_transaction(p.org_id, p.user_id) as conn:
+        tool = tools.get_version(conn, tool_id)
     return {
         "id": str(tool.id),
         "lineage_id": str(tool.lineage_id),
@@ -92,9 +105,8 @@ def list_versions(lineage_id: UUID, p: Signed) -> dict[str, Any]:
 @router.post("/versions/{tool_id}/try")
 async def try_tool(tool_id: UUID, body: TryIn, request: Request, p: Signed) -> dict[str, Any]:
     """Runs the tool on example inputs. Nothing is saved."""
-    tool = _load(p, tool_id)
-    inputs = tools.read_inputs(tool.definition, body.inputs)
-    run = await runners(request).run(tool, inputs)
+    tool, inputs, sources = _load(p, tool_id, body.inputs)
+    run = _with_sources(await runners(request).run(tool, inputs), sources)
     result = _result(tool, run)
     result["mismatches"] = (
         tools.mismatches(tool.definition, body.expected, run.outputs)
@@ -108,9 +120,8 @@ async def try_tool(tool_id: UUID, body: TryIn, request: Request, p: Signed) -> d
 async def confirm_test(tool_id: UUID, body: TestIn, request: Request, p: Signed) -> dict[str, Any]:
     """The owner says what each output should be. The server runs the tool itself; the test is
     saved as confirmed only if every output matches. A failed attempt is saved as failed."""
-    tool = _load(p, tool_id)
-    inputs = tools.read_inputs(tool.definition, body.inputs)
-    run = await runners(request).run(tool, inputs)
+    tool, inputs, sources = _load(p, tool_id, body.inputs)
+    run = _with_sources(await runners(request).run(tool, inputs), sources)
     different = tools.mismatches(tool.definition, body.expected, run.outputs)
     with org_transaction(p.org_id, p.user_id) as conn:
         person = person_actor(conn, p.org_id, p.user_id)

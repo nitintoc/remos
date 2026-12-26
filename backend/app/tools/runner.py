@@ -4,6 +4,7 @@ import logging
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
+from pathlib import Path
 from typing import Any, Protocol
 from uuid import UUID
 
@@ -23,6 +24,16 @@ class ToolVersion:
     code: str | None
     builtin_key: str | None
     created_at: datetime
+
+
+@dataclass(frozen=True)
+class ToolFile:
+    """A stored file given to a tool: by its random storage path, never by its name."""
+
+    file_id: str
+    path: Path
+    mime: str
+    sha256: str
 
 
 @dataclass(frozen=True)

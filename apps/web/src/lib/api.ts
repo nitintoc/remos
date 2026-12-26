@@ -130,3 +130,28 @@ export type ToolSummary = {
   status: "untested" | "tested" | "on" | "changed";
 };
 export type ToolList = { own: ToolSummary[]; builtin: ToolSummary[] };
+
+export type ToolColumn = { name: string; label: string; type: "number" | "text" | "yes_no"; unit: string | null };
+export type ToolField = {
+  name: string;
+  label: string;
+  type: "number" | "text" | "yes_no" | "list" | "table" | "cad_file" | "drawing";
+  unit: string | null;
+  items: "number" | "text" | null;
+  columns: ToolColumn[] | null;
+};
+export type ToolVersionDetail = {
+  id: string;
+  lineage_id: string;
+  version: number;
+  origin: ToolSummary["origin"];
+  definition: { name: string; description: string; inputs: ToolField[]; outputs: ToolField[] };
+};
+export type ToolResult = {
+  tool: { lineage_id: string; version: number; name: string };
+  outputs: Record<string, unknown>;
+  warnings: string[];
+  confidence: number | null;
+  source_revisions: string[];
+  mismatches?: string[];
+};

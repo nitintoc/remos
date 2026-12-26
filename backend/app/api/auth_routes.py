@@ -5,9 +5,11 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, Field, field_validator
 
+from app import tools
 from app.api.deps import current_principal
 from app.core import auth
 from app.core.config import get_settings
+from app.core.db import org_transaction
 from app.core.errors import AppError
 from app.core.permissions import Principal
 from app.core.ratelimit import FailureLimiter
@@ -90,6 +92,8 @@ def _set_cookie(response: Response, token: str) -> None:
 @router.post("/new-shop", status_code=201)
 def new_shop(body: NewShopIn, response: Response) -> dict[str, object]:
     start = auth.create_shop(auth.NewShop(**body.model_dump()))
+    with org_transaction(start.principal.org_id, start.principal.user_id) as conn:
+        tools.ensure_builtins(conn, start.principal.org_id)  # the tools the product brings
     _set_cookie(response, start.token)
     return _me(start.principal)
 

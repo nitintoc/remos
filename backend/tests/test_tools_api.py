@@ -70,9 +70,13 @@ async def broken(inputs: dict[str, Any]) -> tools.ToolRun:
     return tools.ToolRun(outputs={"price": 1})
 
 
+ROLES = ("estimator", "purchasing", "member")
+
+
 def install(client: TestClient) -> None:
     client.app.state.tools = tools.ToolRunners(  # type: ignore[attr-defined]
         builtins={"price_example": price, "broken": broken}
+        | {f"price_example_{role}": price for role in ROLES}
     )
 
 
@@ -92,17 +96,23 @@ def add_tool(
         return tools.create_tool(c, org, owner, PRICE, origin="python", code="def run(**k): ...")
 
 
+def price_row(client: TestClient) -> dict[str, Any]:
+    """The price example among the built-in tools (the CAD analyzer is there as well)."""
+    [row] = [t for t in client.get("/api/tools").json()["builtin"] if t["name"] == PRICE.name]
+    return row
+
+
 def test_a_new_shop_has_no_tools_of_its_own(client: TestClient) -> None:
     new_shop(client)
     r = client.get("/api/tools")
     assert r.status_code == 200, r.text
-    assert r.json() == {"own": [], "builtin": []}
+    assert r.json()["own"] == []
 
 
 def test_tools_are_listed_with_their_state(client: TestClient, app_engine: Engine) -> None:
     new_shop(client)
     add_tool(client, app_engine)
-    [tool] = client.get("/api/tools").json()["builtin"]
+    tool = price_row(client)
     assert tool["name"] == "Price per part" and tool["status"] == "untested"
     assert tool["latest_version"] == 1 and tool["active_version"] is None
     v = client.get(f"/api/tools/versions/{tool['latest_id']}").json()
@@ -159,11 +169,11 @@ def test_a_test_is_confirmed_only_when_the_result_is_right(
     assert wrong.status_code == 409
     assert wrong.json()["error"]["code"] == "test_failed"
     assert wrong.json()["error"]["fields"] == [{"field": "total", "code": "different"}]
-    assert client.get("/api/tools").json()["builtin"][0]["status"] == "untested"
+    assert price_row(client)["status"] == "untested"
 
     right = client.post(url, json={"inputs": INPUTS, "expected": RIGHT})
     assert right.status_code == 201, right.text
-    assert client.get("/api/tools").json()["builtin"][0]["status"] == "tested"
+    assert price_row(client)["status"] == "tested"
 
     with app_engine.begin() as c:
         set_shop(c, org_id(client))
@@ -186,9 +196,9 @@ def test_switching_on_needs_a_confirmed_test(client: TestClient, app_engine: Eng
 
     client.post(f"/api/tools/versions/{tool.id}/tests", json={"inputs": INPUTS, "expected": RIGHT})
     assert client.put(url, json={"version": 1}).status_code == 200
-    assert client.get("/api/tools").json()["builtin"][0]["status"] == "on"
+    assert price_row(client)["status"] == "on"
     assert client.delete(url).status_code == 204
-    assert client.get("/api/tools").json()["builtin"][0]["status"] == "tested"
+    assert price_row(client)["status"] == "tested"
 
 
 def test_every_role_may_test_and_switch(client: TestClient, app_engine: Engine) -> None:
@@ -197,8 +207,9 @@ def test_every_role_may_test_and_switch(client: TestClient, app_engine: Engine) 
     new_shop(client)
     install(client)
     org = org_id(client)
-    for role in ("estimator", "purchasing", "member"):
-        tool = add_tool(client, app_engine)
+    for role in ROLES:
+        # One tool per role; a shop has each built-in once, so each gets its own key.
+        tool = add_tool(client, app_engine, key=f"price_example_{role}")
         other = as_person(client, add_person(app_engine, org, role, name=f"{role} person"))
         assert other.get("/api/tools").status_code == 200
         r = other.post(f"/api/tools/versions/{tool.id}/try", json={"inputs": INPUTS})

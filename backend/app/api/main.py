@@ -48,9 +48,9 @@ def create_app() -> FastAPI:
         cfg.local_ai_url, cfg.local_ai_model, timeout_seconds=cfg.local_ai_timeout_seconds
     )
     app.state.ai = ai.AiAdapter([local])  # tests replace it with fakes
-    # No built-in tools yet (the CAD analyzer is M2 step 6); no sandbox yet (step 4), so
-    # scripts refuse to run (rule 11).
-    app.state.tools = tools.ToolRunners(builtins={})
+    # Built-in tools run here; the sandbox for the shop's own code tools is M2 step 4, so those
+    # are refused with sandbox_unavailable until then.
+    app.state.tools = tools.ToolRunners(builtins={"cad_analyzer": tools.run_cad_analyzer})
 
     @app.exception_handler(AppError)
     async def app_error(_: Request, exc: AppError) -> JSONResponse:

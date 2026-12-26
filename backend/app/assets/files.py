@@ -199,6 +199,15 @@ def open_file(conn: Connection, file_id: UUID) -> Download:
     return Download(path, row.name, row.mime, bytes(row.sha256).hex())
 
 
+def document_revision_for_file(conn: Connection, file_id: UUID) -> str | None:
+    """The newest document asset revision that holds this file, for "based on" (section 9.1)."""
+    row = conn.execute(
+        text("select id from assets where file_id = :f order by revision desc limit 1"),
+        {"f": file_id},
+    ).first()
+    return str(row.id) if row else None
+
+
 def remove_stored(stored: Stored) -> None:
     if stored.path.exists():
         os.remove(stored.path)

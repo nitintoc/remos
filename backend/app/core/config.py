@@ -26,6 +26,9 @@ class Settings(BaseSettings):
     local_ai_model: str = "Qwen3.5-4B"  # display name of the bundled model file
     local_ai_runs_on: Literal["processor", "graphics"] = "processor"
     local_ai_timeout_seconds: float = 300
+    # CAD analyzer (section 9.2): limits for the separate reader process.
+    cad_timeout_seconds: float = 60
+    cad_memory_mb: int = 2048
 
 
 @lru_cache

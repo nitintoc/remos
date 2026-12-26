@@ -18,5 +18,5 @@
 - Inputs and outputs follow section 9.1: number (with unit), text, yes/no, list, table, CAD file,
   drawing (files by id, inputs only). Errors name fields, never values.
 
-**Not yet**: creating tools (step 5), the CAD analyzer (step 6), the per-tool test panel and
-switch in the interface (with the first real tool).
+**Not yet**: creating tools (step 5). The CAD analyzer, the per-tool test panel and the switch
+came with step 6 (docs/decisions/0011).

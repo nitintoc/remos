@@ -1,5 +1,6 @@
 """Assets module. See SPEC.md section 4.2. Other modules use only what is exported here."""
 
+from app.assets.files import Download, document_revision_for_file, open_file
 from app.assets.service import (
     add_asset,
     count_assets,
@@ -14,6 +15,9 @@ from app.assets.service import (
 )
 
 __all__ = [
+    "Download",
+    "document_revision_for_file",
+    "open_file",
     "add_asset",
     "count_assets",
     "create_asset",

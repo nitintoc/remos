@@ -15,6 +15,8 @@ COPY backend/migrations ./migrations
 COPY backend/alembic.ini ./
 
 FROM debian:trixie-slim
+# libgl1: the Open CASCADE libraries of the CAD analyzer link against libGL, even without a screen.
+RUN apt-get update && apt-get install -y --no-install-recommends libgl1 && rm -rf /var/lib/apt/lists/*
 RUN useradd --system --uid 10001 --home /nonexistent --shell /usr/sbin/nologin rem
 COPY --from=build /opt/python /opt/python
 COPY --from=build /opt/remfoundry/backend /opt/remfoundry/backend

@@ -8,11 +8,13 @@ from uuid import UUID, uuid4
 from sqlalchemy import Connection, RowMapping, text
 from sqlalchemy.exc import IntegrityError
 
+from app import assets
 from app.core import versions as switch
-from app.core.actors import create_actor
+from app.core.actors import create_actor, system_actor
 from app.core.errors import AppError
-from app.tools.contract import ToolDefinition
-from app.tools.runner import ToolVersion
+from app.tools import cad
+from app.tools.contract import ToolDefinition, read_inputs
+from app.tools.runner import ToolFile, ToolVersion
 
 _INSERT = text(
     """
@@ -233,8 +235,16 @@ def versions(conn: Connection, lineage_id: UUID) -> list[dict[str, Any]]:
     ]
 
 
+def _plain(value: Any) -> Any:
+    if isinstance(value, Decimal):
+        return str(value)
+    if isinstance(value, ToolFile):  # by id and content, never by its storage path (rule 10)
+        return {"file_id": value.file_id, "sha256": value.sha256}
+    raise TypeError(type(value).__name__)
+
+
 def _json(value: Any) -> str:
-    return json.dumps(value, default=lambda v: str(v) if isinstance(v, Decimal) else repr(v))
+    return json.dumps(value, default=_plain)
 
 
 def record_test(
@@ -274,3 +284,43 @@ def switch_off(conn: Connection, lineage_id: UUID) -> None:
     if not _exists(conn, lineage_id):
         raise AppError("not_found", status=404)
     switch.switch_off(conn, "tool", lineage_id)
+
+
+def prepare_inputs(
+    conn: Connection, definition: ToolDefinition, values: dict[str, Any]
+) -> tuple[dict[str, Any], list[str]]:
+    """Checked inputs, with files of the current shop opened by id, and the document revisions
+    they come from (the result's source revisions, section 9.1)."""
+    inputs = read_inputs(definition, values)
+    sources: list[str] = []
+    for spec in definition.inputs:
+        if spec.type in ("cad_file", "drawing"):
+            file_id = UUID(inputs[spec.name])
+            stored = assets.open_file(conn, file_id)  # not_found for another shop's file
+            inputs[spec.name] = ToolFile(str(file_id), stored.path, stored.mime, stored.sha256)
+            revision = assets.document_revision_for_file(conn, file_id)
+            if revision:
+                sources.append(revision)
+    return inputs, sources
+
+
+# The tools the product brings, by their fixed key (section 9.2).
+BUILTINS: dict[str, ToolDefinition] = {cad.BUILTIN_KEY: cad.CAD_ANALYZER}
+_HAVE_BUILTINS = text("select builtin_key from tools where builtin_key is not null")
+
+
+def ensure_builtins(conn: Connection, org_id: UUID) -> None:
+    """Adds each built-in tool the shop does not have yet, switched off and untested, made by the
+    shop's system actor. Safe to call again and at the same time."""
+    have = set(conn.execute(_HAVE_BUILTINS).scalars().all())
+    for key, definition in BUILTINS.items():
+        if key in have:
+            continue
+        nested = conn.begin_nested()
+        try:
+            create_tool(
+                conn, org_id, system_actor(conn), definition, origin="builtin", builtin_key=key
+            )
+            nested.commit()
+        except IntegrityError:
+            nested.rollback()  # another request added it a moment ago

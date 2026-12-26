@@ -14,6 +14,7 @@ dependencies = [
   "pydantic-settings==2.16.4",
   "argon2-cffi==25.1.0",
   "httpx==0.29.0",  # local AI and outside providers (M2); also used by the test client
+  "cadquery-ocp-novtk==8.0.1.1.0",  # Open CASCADE for the CAD analyzer (M2), without VTK
 ]
 
 [dependency-groups]
@@ -41,5 +42,6 @@ testpaths = ["tests"]
 include = ["app", "migrations"]
 typeCheckingMode = "strict"
 pythonVersion = "3.12"
+pythonPlatform = "Linux"  # the API runs only in a Linux container
 venvPath = "."
 venv = ".venv"

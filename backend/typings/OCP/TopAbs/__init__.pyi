@@ -1,0 +1,6 @@
+class TopAbs_ShapeEnum: ...
+class TopAbs_State: ...
+
+TopAbs_FACE: TopAbs_ShapeEnum
+TopAbs_SOLID: TopAbs_ShapeEnum
+TopAbs_OUT: TopAbs_State

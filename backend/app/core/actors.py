@@ -35,6 +35,13 @@ def person_actor(conn: Connection, org_id: UUID, user_id: UUID) -> UUID:
     return create_actor(conn, org_id, "person", "Person", user_id=user_id)
 
 
+def system_actor(conn: Connection) -> UUID:
+    """The shop's own system actor, made at signup: it adds what the product brings, such as the
+    built-in tools."""
+    row = conn.execute(text("select id from actors where type = 'system' limit 1")).one()
+    return UUID(str(row.id))
+
+
 def describe_actors(conn: Connection, actor_ids: list[UUID]) -> dict[UUID, dict[str, str]]:
     """Who did it: a person's display name, otherwise the actor's label. Same shop only (RLS)."""
     if not actor_ids:

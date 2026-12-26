@@ -13,13 +13,14 @@ here="$(cd "$(dirname "$0")" && pwd)"
 repo="$(cd "$here/../.." && pwd)"
 
 docker compose -f "$here/compose.yaml" --env-file "$here/.env" up -d --wait postgres >&2
+docker build -q -t remos-dev-python -f "$here/python.Dockerfile" "$here" >/dev/null
 
 docker run --rm --network host \
   -v "$repo:/repo" -w /repo/backend \
   -v remos-test-venv:/venv -v remos-test-uv-cache:/uvcache \
   -e UV_PROJECT_ENVIRONMENT=/venv -e UV_CACHE_DIR=/uvcache -e HOME=/tmp \
   -e PYTHONDONTWRITEBYTECODE=1 -e CHECK="${CHECK:-test}" \
-  python:3.12-slim-trixie bash -c '
+  remos-dev-python bash -c '
     set -euo pipefail
     [ -x /venv/bin/uv ] || { python -m venv /venv && /venv/bin/pip install -q uv==0.14.0; }
     /venv/bin/uv sync --frozen --all-groups -q

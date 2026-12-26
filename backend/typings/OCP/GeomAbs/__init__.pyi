@@ -1,0 +1,3 @@
+class GeomAbs_SurfaceType: ...
+
+GeomAbs_Cylinder: GeomAbs_SurfaceType

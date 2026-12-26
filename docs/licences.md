@@ -2,7 +2,7 @@
 
 Rem Foundry is AGPL-3.0 (docs/decisions/0003). Every dependency must be compatible.
 Versions are pinned in `backend/uv.lock` and `apps/web/package-lock.json`.
-Last checked 2026-12-23 from installed package metadata.
+Last checked 2026-12-26 from installed package metadata; Open CASCADE and FreeImage from their published licence pages.
 
 ## Shipped with the product
 
@@ -17,6 +17,12 @@ Last checked 2026-12-23 from installed package metadata.
 | pydantic-settings | 2.16.4 | MIT | backend |
 | argon2-cffi | 25.1.0 | MIT | backend |
 | httpx | 0.29.0 | BSD-3-Clause | backend (local AI; outside providers later) |
+| cadquery-ocp-novtk (Python binding "OCP") | 8.0.1.1.0 | Apache-2.0 | backend (CAD analyzer, M2) |
+| cadquery-ocp-proxy | 8.0.1.1.0 | Apache-2.0 | backend (version marker for the above) |
+| Open CASCADE Technology (bundled in the wheel above, 51 libTK* libraries) | 8.0.1 | LGPL-2.1-only WITH OCCT-exception-1.0 | backend. The exception asks for a prominent notice that the product uses Open CASCADE: add it to the About text and the support file before M5 |
+| FreeImage (bundled in the wheel above) | 3.x | GPL-2.0 or GPL-3.0 or FreeImage Public License 1.0 (we take GPL-3.0, which AGPL-3.0 section 13 allows) | backend. The reader never loads images; FreeImage 3.18 is no longer maintained upstream |
+| Other libraries bundled in the OCP wheel: OpenEXR/IlmBase 2.2, libraw, jasper, jxrlib, openjpeg, libtiff, libpng, libjpeg, libwebp, lcms2, freetype, fontconfig, fmt, bzip2, xz, libuuid, libgomp | as bundled | **not yet checked one by one**; to be covered by the full report before M5 | backend |
+| libgl1 (Debian package, needed to import OCP) | trixie | MIT-style (Mesa/libglvnd) | API image |
 | next | 16.5.3 | MIT | web |
 | react, react-dom | 19.3.1 | MIT | web |
 | geist (font files) | 1.10.0 | OFL-1.1 | web |

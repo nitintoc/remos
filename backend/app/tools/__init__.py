@@ -1,13 +1,17 @@
 """Tools module (section 9). Other modules use only what is exported here."""
 
+from app.tools.cad import CAD_ANALYZER
+from app.tools.cad import run_builtin as run_cad_analyzer
 from app.tools.contract import FieldSpec, ToolDefinition, check_outputs, mismatches, read_inputs
-from app.tools.runner import ScriptRunner, ToolRun, ToolRunners, ToolVersion
+from app.tools.runner import ScriptRunner, ToolFile, ToolRun, ToolRunners, ToolVersion
 from app.tools.service import (
     active_version,
     create_tool,
+    ensure_builtins,
     get_version,
     list_tools,
     new_version,
+    prepare_inputs,
     record_test,
     switch_off,
     switch_on,
@@ -15,21 +19,26 @@ from app.tools.service import (
 )
 
 __all__ = [
+    "CAD_ANALYZER",
     "FieldSpec",
     "ScriptRunner",
     "ToolDefinition",
+    "ToolFile",
     "ToolRun",
     "ToolRunners",
     "ToolVersion",
     "active_version",
     "check_outputs",
     "create_tool",
+    "ensure_builtins",
     "get_version",
     "list_tools",
     "mismatches",
     "new_version",
+    "prepare_inputs",
     "read_inputs",
     "record_test",
+    "run_cad_analyzer",
     "switch_off",
     "switch_on",
     "versions",
