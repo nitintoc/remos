@@ -200,6 +200,19 @@ def numbers_in(value: str) -> set[Decimal]:
     return found
 
 
+def _number_alone(value: str, quote: str) -> str | None:
+    """The one number in a value. A model may copy "2,35 EUR per kg" instead of "2,35"
+    (decision 0019): words or signs around the number are allowed only if the whole value is
+    in the quote as written. Two numbers are never guessed between."""
+    value = value.strip()
+    if _NUMBER.fullmatch(value):
+        return value
+    tokens = _NUMBER.findall(value)
+    if len(tokens) != 1 or _flat(value) not in quote:
+        return None
+    return tokens[0]
+
+
 def _other_currency(quote: str, shop: str) -> bool:
     flat = quote.casefold()
     for code, marks in CURRENCIES.items():
@@ -257,9 +270,10 @@ def check(p: Proposal, ctx: Context) -> dict[str, Any] | None:
             return None
         raw: Any = " ".join(p.value.split())
     else:
-        if not _NUMBER.fullmatch(p.value.strip()):
+        number = _number_alone(p.value, quote)
+        if number is None:
             return None
-        same = _readings(p.value.strip()) & numbers_in(p.quote)
+        same = _readings(number) & numbers_in(p.quote)
         if not same:
             return None
         raw = str(min(same))

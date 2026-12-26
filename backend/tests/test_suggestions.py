@@ -131,6 +131,11 @@ def test_ignoring_changes_nothing_and_cannot_be_undone_by_accepting(client: Test
         {"page": 2},  # the document has one page
         {"value": "two"},  # not a number
         {"quote": "C45 (1.0503) round bar 60 mm"},  # the number is not in the quote
+        {"value": "about 2,35"},  # words around the number that the quote does not have
+        {"value": "2,35 USD"},
+        {"value": "2,35 or 2,53"},  # two numbers: which one?
+        {"value": "2,35 EUR per kg 2,35"},
+        {"value": "60 mm, 2,35"},  # in the quote as written, but holds two numbers
     ],
 )
 def test_a_value_must_appear_word_for_word_on_its_page(
@@ -155,6 +160,31 @@ def test_number_formats_and_letter_case_in_the_quote_are_understood(client: Test
     )
     found = {s["target"]["name"]: s["value"] for s in pending(client)}
     assert found == {"C45": "2.35", "S355": "1.85"}
+
+
+def test_a_value_written_with_its_unit_as_in_the_quote_is_understood(client: TestClient) -> None:
+    """A model may copy "2,35 EUR per kg" instead of "2,35" (decision 0019). The unit must be
+    in the quote just as written; the number is read as before."""
+    new_shop(client)
+    add(client, "material", "C45")
+    add(client, "consumable_tool", "End mill 10 mm carbide")
+    read_document(
+        client,
+        ai_that_suggests(
+            proposal(value="2,35 EUR per kg"),
+            proposal(
+                target="A2",
+                kind="consumable_tool",
+                field="price_each",
+                value="42,00 €",
+                currency=None,
+                quote="End mill 10 mm carbide: 42,00 € each",
+            ),
+        ),
+        body=ORDER + " End mill 10 mm carbide: 42,00 € each.",
+    )
+    found = {s["target"]["name"]: s["value"] for s in pending(client)}
+    assert found == {"C45": "2.35", "End mill 10 mm carbide": "42.00"}
 
 
 def test_people_labour_rates_wages_and_other_fields_are_never_suggested(
@@ -216,6 +246,8 @@ def test_the_database_refuses_a_suggestion_for_a_person(
         {"currency": "USD"},
         {"currency": None, "value": "2.35", "quote": "C45 2.35 USD per kg"},
         {"currency": None, "value": "2.35", "quote": "C45 $2.35 per kg"},
+        {"currency": None, "value": "2.35 USD", "quote": "C45 2.35 USD per kg"},
+        {"currency": None, "value": "$2.35", "quote": "C45 $2.35 per kg"},
     ],
 )
 def test_a_price_in_another_currency_is_not_suggested(

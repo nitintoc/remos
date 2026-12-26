@@ -1,6 +1,6 @@
 # 0008: M2 step 1, feasibility checks
 
-Date: 2026-12-25. Status: results; the model choice is a first recommendation, confirmed in step 9.
+Date: 2026-12-25. Status: results; the model choice is a first recommendation, compared further in step 9 (0019).
 Machine: the dev laptop (Intel Iris Xe, 8 threads, 16 GB), like most pilot PCs.
 
 **Sandbox (spec 4.6 question 3): gVisor runs inside the WSL package.** gVisor release-20261225.0,

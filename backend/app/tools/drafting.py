@@ -56,7 +56,7 @@ class ToolDraft(BaseModel):
     code: str = Field(max_length=20_000)
 
 
-def _request(org_id: UUID, description: str, problems: list[Problem]) -> ai.AiRequest:
+def draft_request(org_id: UUID, description: str, problems: list[Problem]) -> ai.AiRequest:
     parts = [
         ai.ContentPart(
             kind="text",
@@ -110,7 +110,7 @@ async def draft_tool(
 ) -> tuple[ToolDraft, ToolDefinition]:
     problems: list[Problem] = []
     for _ in range(2):
-        result = await adapter.run(_request(org_id, description, problems), settings)
+        result = await adapter.run(draft_request(org_id, description, problems), settings)
         assert isinstance(result.output, ToolDraft)
         definition, problems = check_draft(result.output)
         if definition is not None and not problems:

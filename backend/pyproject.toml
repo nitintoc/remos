@@ -39,7 +39,7 @@ ignore = ["S101"]
 testpaths = ["tests"]
 
 [tool.pyright]
-include = ["app", "migrations"]
+include = ["app", "migrations", "evals"]
 typeCheckingMode = "strict"
 pythonVersion = "3.12"
 pythonPlatform = "Linux"  # the API runs only in a Linux container

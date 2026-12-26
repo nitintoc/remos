@@ -285,7 +285,6 @@ export const en = {
   ai: {
     title: "AI",
     localTitle: "AI on this computer",
-    model: "Model",
     state: {
       ready: "Ready",
       loading: "Starting. This takes up to a minute after the computer starts.",
@@ -303,7 +302,7 @@ export const en = {
     cancel: "Cancel",
     cancelled: "Cancelled. Nothing was kept.",
     answeredIn: (s: number) => `Answered in ${s.toLocaleString("en", { maximumFractionDigits: 1 })} seconds.`,
-    answeredBy: (who: string, model: string) => `Answered by ${who} (model ${model}).`,
+    answeredBy: (who: string) => `Answered by ${who}.`,
     drawingsTitle: "Drawings",
     keepInside: "Keep drawings and CAD files on this computer",
     keepInsideOn: "On. Drawings, CAD files and anything taken from them are only sent to AI that runs on this computer.",
@@ -322,7 +321,6 @@ export const en = {
     usingOutside: (name: string) => `Now used: ${name}. What it receives is listed below.`,
     thisComputer: "the AI on this computer",
     names: { anthropic: "Anthropic (Claude)", openai: "OpenAI (ChatGPT)", mistral: "Mistral" } as Record<string, string>,
-    model: (name: string) => `Model: ${name}. It is set when the server is installed; choosing another comes later.`,
     isDefault: "· In use",
     isAdded: "· Added",
     notAdded: "· Not added",

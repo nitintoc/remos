@@ -8,7 +8,7 @@ import { LoadError, Loading } from "@/components/States";
 import { ApiError, api } from "@/lib/api";
 import { errorText, messages } from "@/lib/i18n";
 
-type Provider = { name: string; title: string; model: string | null; added: boolean; default: boolean };
+type Provider = { name: string; title: string; added: boolean; default: boolean };
 type Use = { purpose: string; title: string; what: string; outside: "sent" | "stays_here" | "never" };
 type Providers = { items: Provider[]; uses: Use[]; keep_files_inside: boolean };
 
@@ -69,7 +69,6 @@ export function OutsideProviders({ owner, onChanged }: { owner: boolean; onChang
               <strong>{p.title}</strong>{" "}
               <span className="quiet">{p.default ? t.isDefault : p.added ? t.isAdded : t.notAdded}</span>
             </p>
-            {p.model && <p className="quiet" style={{ margin: 0 }}>{t.model(p.model)}</p>}
             {owner && !p.added && adding !== p.name && (
               <div><button type="button" className="btn btn-outline" disabled={busy} onClick={() => { setAdding(p.name); setNote(""); setProblem(""); }}>{t.add}</button></div>
             )}

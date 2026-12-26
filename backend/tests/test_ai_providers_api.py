@@ -126,9 +126,7 @@ def test_an_owner_adds_a_provider_and_the_key_is_kept_out_of_database_logs_and_b
     assert server.requests[0].headers["x-api-key"] == KEY
     providers = client.get("/api/ai/providers").json()
     assert {p["name"]: p["added"] for p in providers["items"]}["anthropic"] is True
-    models = {p["name"]: p["model"] for p in providers["items"]}
-    assert models["anthropic"] == "claude-test"  # the page shows which model is used
-    assert client.post("/api/ai/test").json()["model"] == "fake-model"  # local is still the default
+    assert all("model" not in p for p in providers["items"])  # spec 4.4: no model names shown
 
     answers = r.text + json.dumps(providers) + client.get("/api/ai/status").text
     assert KEY not in answers and KEY[-6:] not in answers
@@ -189,7 +187,6 @@ def test_choosing_and_removing_a_provider(client: TestClient, secret_dir: Path) 
     assert client.put("/api/ai/default", json={"provider": "anthropic"}).status_code == 200
     r = client.post("/api/ai/test")
     assert r.json()["provider"] == "anthropic" and len(server.requests) == 2
-    assert r.json()["model"] == "claude-test"  # the test answer names the model that answered
     assert local.received == []
 
     assert client.delete("/api/ai/providers/anthropic").status_code == 200

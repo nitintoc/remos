@@ -128,16 +128,14 @@ class DefaultIn(BaseModel):
 
 
 @router.get("/providers")
-async def providers(request: Request, p: Signed) -> dict[str, Any]:
+async def providers(p: Signed) -> dict[str, Any]:
     """Everyone may look; only owners change. No key, and no part of one, ever leaves the API."""
     s = await asyncio.to_thread(_settings, p)
-    known = adapter(request).providers
     return {
         "items": [
             {
                 "name": n,
                 "title": t,
-                "model": getattr(known.get(n), "model", None),  # set by whoever runs the server
                 "added": n in s.providers,
                 "default": s.default_provider == n,
             }

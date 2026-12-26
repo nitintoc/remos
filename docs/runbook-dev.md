@@ -65,3 +65,17 @@ If PowerShell says "running scripts is disabled", use `npm.cmd` instead of `npm`
 If npm fails with "self-signed certificate", set `NODE_OPTIONS=--use-system-ca` (docs/decisions/0005).
 
 Database tests are skipped, with a message, when Postgres is not reachable.
+
+## Model comparison (M2 step 9, decision 0019)
+The example cases in `backend/evals/cases.py` are made up and checked by fixed rules. To compare
+a model, start its llama-server on 127.0.0.1:8090 with the same flags as the package (image
+reader, context 8192, reasoning off) and the sandbox runner, then:
+
+    wsl -d Ubuntu-24.04 -- bash deploy/dev/evals-wsl.sh --provider local --label "<name>" \
+        --size-mb <model + image reader, MB> --out evals/results/<date>-<name>.jsonl
+    wsl -d Ubuntu-24.04 -- bash deploy/dev/evals-wsl.sh report evals/results/*.jsonl
+
+The report prints the table and the choice by the decision rules. A results line holds no request
+or answer; `--answers .data/<file>` writes the answers separately, for finding out why a rule
+failed (git ignores `.data`). An outside provider uses the key a shop added on the AI page:
+`--provider anthropic --org <shop id>`.

@@ -57,7 +57,6 @@ export default function AiPage() {
       <section aria-labelledby="ai-local" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
         <h2 id="ai-local">{t.ai.localTitle}</h2>
         <p style={{ margin: 0 }} data-state={local.state}>{t.ai.state[local.state]}</p>
-        <p className="quiet" style={{ margin: 0 }}>{t.ai.model}: {local.model}</p>
         {t.ai.runsOn[local.runs_on] && <p className="quiet" style={{ margin: 0 }}>{t.ai.runsOn[local.runs_on]}</p>}
         {status.waiting > 0 && <p className="quiet" style={{ margin: 0 }}>{t.ai.waiting(status.waiting)}</p>}
       </section>

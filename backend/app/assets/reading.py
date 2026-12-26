@@ -227,20 +227,27 @@ def _text_and_settings(job: Claim) -> tuple[str, ai.AiSettings]:
     return joined[:RECOGNISE_CHARS], settings
 
 
-async def _recognise(adapter: ai.AiAdapter, job: Claim) -> None:
-    body, settings = await asyncio.to_thread(_text_and_settings, job)
-    request = ai.AiRequest(
-        org_id=job.org_id,
+def recognise_request(org_id: UUID, body: str) -> ai.AiRequest:
+    """The request that asks which type a read document is (also used by the model comparison)."""
+    return ai.AiRequest(
+        org_id=org_id,
         purpose="document_type",
         system=SYSTEM,
         parts=[
             ai.ContentPart(
-                kind="text", label=ai.Label.DRAWING_OR_CAD, text=f"<document>\n{body}\n</document>"
+                kind="text",
+                label=ai.Label.DRAWING_OR_CAD,
+                text=f"<document>\n{body[:RECOGNISE_CHARS]}\n</document>",
             )
         ],
         output_schema=DocumentType,
         max_output_tokens=40,
     )
+
+
+async def _recognise(adapter: ai.AiAdapter, job: Claim) -> None:
+    body, settings = await asyncio.to_thread(_text_and_settings, job)
+    request = recognise_request(job.org_id, body)
     try:
         result = await adapter.run(_inside_if_kept(request, settings), settings)
     except ai.AiError:
