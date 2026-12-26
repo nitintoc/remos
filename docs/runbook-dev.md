@@ -33,7 +33,7 @@ REM_APP_DATABASE_URL=postgresql+psycopg://rem_app:<REM_APP_PASSWORD>@127.0.0.1:5
 | API | backend | `.venv/Scripts/python -m uvicorn app.api.main:app --port 8000` |
 | Web | apps/web | `npm run dev` (http://localhost:3000) |
 | Backend checks in WSL | repo | `wsl -d Ubuntu-24.04 -- bash /mnt/c/<path>/remos/deploy/dev/test-wsl.sh` (pytest), `CHECK=lint` for ruff; pyright as below |
-| API in WSL | repo | `wsl -d Ubuntu-24.04 -- bash /mnt/c/<path>/remos/deploy/dev/api-wsl.sh`; stop with `docker rm -f remos-dev-api` |
+| API in WSL | repo | `wsl -d Ubuntu-24.04 -- bash /mnt/c/<path>/remos/deploy/dev/api-wsl.sh` in its own window; keep it open (WSL stops Ubuntu when its last window closes); Ctrl+C stops it |
 | Backend checks | backend | `py -m uv run ruff format --check . && py -m uv run ruff check . && npx pyright@1.1.414 && .venv/Scripts/python -m pytest` |
 | Web checks | apps/web | `npm run typecheck && npm run lint && npm run build` |
 | Browser tests | apps/web | `npm run test:e2e` (needs API and web running) |

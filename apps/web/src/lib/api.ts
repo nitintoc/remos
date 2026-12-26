@@ -118,3 +118,15 @@ export type AiStatus = {
   waiting: number;
 };
 export type AiTestAnswer = { answer: string; provider: string; model: string; seconds: number };
+
+export type ToolSummary = {
+  lineage_id: string;
+  latest_id: string;
+  latest_version: number;
+  active_version: number | null;
+  name: string;
+  description: string;
+  origin: "builtin" | "ai" | "python";
+  status: "untested" | "tested" | "on" | "changed";
+};
+export type ToolList = { own: ToolSummary[]; builtin: ToolSummary[] };

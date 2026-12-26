@@ -78,7 +78,8 @@ test("the test question is answered, or the page says why not", async ({ page })
     await expect(page.getByRole("status").filter({ hasText: "AI is working" })).toBeVisible();
     await expect(page.getByText(/^Answered in .* seconds\.$/)).toBeVisible({ timeout: 200_000 });
   } else {
-    await expect(page.getByRole("alert")).toContainText("The AI on this computer is not answering.");
+    const testArea = page.getByRole("region", { name: "Test" });
+    await expect(testArea.getByRole("alert")).toContainText("The AI on this computer is not answering.");
   }
 });
 

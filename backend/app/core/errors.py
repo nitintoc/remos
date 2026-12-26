@@ -12,8 +12,10 @@ class AppError(Exception):
 class InvalidInput(AppError):
     """Several fields are wrong. Each entry is (field, code); submitted values are never echoed."""
 
-    def __init__(self, fields: list[tuple[str, str]]) -> None:
-        super().__init__("invalid_input", status=422)
+    def __init__(
+        self, fields: list[tuple[str, str]], code: str = "invalid_input", status: int = 422
+    ) -> None:
+        super().__init__(code, status=status)
         self.fields = fields
 
 

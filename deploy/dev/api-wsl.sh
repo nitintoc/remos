@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Development API inside WSL (see test-wsl.sh for why). Migrates, then serves on
 # 127.0.0.1:8000, which WSL forwards to Windows, so `npm run dev` there works as before.
-#   wsl -d Ubuntu-24.04 -- bash /mnt/c/<path>/remos/deploy/dev/api-wsl.sh        # start
-#   wsl -d Ubuntu-24.04 -- docker rm -f remos-dev-api                             # stop
+#   wsl -d Ubuntu-24.04 -- bash /mnt/c/<path>/remos/deploy/dev/api-wsl.sh
+# Runs in this window: keep it open. WSL stops Ubuntu, with everything in it, a few seconds
+# after its last window closes. Ctrl+C stops the API.
 # Local AI for development: llama-server on 127.0.0.1:8090 (REM_LOCAL_AI_URL).
 set -euo pipefail
 
@@ -23,9 +24,10 @@ docker run --rm "${common[@]}" \
     [ -x /venv/bin/uv ] || { python -m venv /venv && /venv/bin/pip install -q uv==0.14.0; }
     /venv/bin/uv sync --frozen --all-groups -q && /venv/bin/python -m alembic upgrade head'
 # The API itself never gets the migrator password.
-docker run -d --name remos-dev-api "${common[@]}" \
+echo "API on http://127.0.0.1:8000. Keep this window open; Ctrl+C stops it." >&2
+tty=(); [ -t 0 ] && tty=(-it)   # Ctrl+C reaches the API when run in a window
+exec docker run --rm --init "${tty[@]}" --name remos-dev-api "${common[@]}" \
   -e REM_APP_DATABASE_URL="postgresql+psycopg://rem_app:${REM_APP_PASSWORD}@$db" \
   -e REM_LOCAL_AI_URL="${REM_LOCAL_AI_URL:-http://127.0.0.1:8090}" \
   -v remos-dev-files:/files -e REM_FILE_STORE_DIR=/files \
-  python:3.12-slim-trixie /venv/bin/python -m uvicorn app.api.main:app --host 127.0.0.1 --port 8000 >/dev/null
-echo "API starting on http://127.0.0.1:8000 (logs: docker logs -f remos-dev-api)"
+  python:3.12-slim-trixie /venv/bin/python -m uvicorn app.api.main:app --host 127.0.0.1 --port 8000
