@@ -1,5 +1,6 @@
 """Assets: public functions. Revisions are added, never changed (rule 5)."""
 
+import re
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -156,7 +157,10 @@ def list_assets(
                 "   order by lineage_id, revision desc"
                 ") latest "
                 "where (:all or not archived) "
-                "and (cast(:p as text) is null or name ilike :p or data::text ilike :p) "
+                "and (cast(:p as text) is null or name ilike :p or data::text ilike :p "
+                "     or (kind = 'document' and exists ("
+                "       select 1 from document_reads r, jsonb_array_elements(r.blocks) b"
+                "       where r.file_id = latest.file_id and b->>'text' ilike :p))) "
                 "order by kind, lower(name), lineage_id"
             ),
             {"kinds": kinds, "all": include_archived, "p": pattern},
@@ -164,7 +168,53 @@ def list_assets(
         .mappings()
         .all()
     )
-    return _present(conn, list(rows))
+    items = _present(conn, list(rows))
+    matches = _text_matches(conn, q.strip(), pattern, items) if q and pattern else {}
+    for item in items:
+        item["match"] = matches.get(item["file_id"]) if item["kind"] == "document" else None
+    return items
+
+
+SNIPPET_AROUND = 80  # characters shown on each side of a match in a document's text
+
+
+def _text_matches(
+    conn: Connection, q: str, pattern: str, items: list[dict[str, Any]]
+) -> dict[str, dict[str, Any]]:
+    """Where the search matched in each document's read text: the first block, with its page and
+    a short snippet around the match. Customer content: returned to the shop, never logged."""
+    file_ids = [i["file_id"] for i in items if i["kind"] == "document" and i["file_id"]]
+    if not file_ids:
+        return {}
+    rows = conn.execute(
+        text(
+            "select distinct on (r.file_id) r.file_id, b.block->>'text' as body, "
+            "  (b.block->>'page')::int as page, (b.block->>'to_page')::int as to_page "
+            "from document_reads r, jsonb_array_elements(r.blocks) with ordinality b(block, n) "
+            "where r.file_id = any(cast(:ids as uuid[])) and b.block->>'text' ilike :p "
+            "order by r.file_id, b.n"
+        ),
+        {"ids": file_ids, "p": pattern},
+    ).all()
+    return {
+        str(r.file_id): {"page": r.page, "to_page": r.to_page, "snippet": snippet(r.body, q)}
+        for r in rows
+    }
+
+
+def snippet(body: str, q: str) -> str:
+    """The text around the first match of q, on one line, with "…" where it was cut."""
+    flat = " ".join(body.split())
+    found = re.search(re.escape(" ".join(q.split())), flat, re.IGNORECASE)
+    # No exact match (it ran over a line break, say): show the start of the block.
+    first, last = (found.start(), found.end()) if found else (0, 0)
+    start = max(0, first - SNIPPET_AROUND)
+    end = min(len(flat), last + SNIPPET_AROUND)
+    if start > 0 and (space := flat.find(" ", start, first)) != -1:
+        start = space + 1  # begin with a whole word
+    if end < len(flat) and (space := flat.rfind(" ", last, end)) != -1:
+        end = space  # end with a whole word
+    return ("…" if start > 0 else "") + flat[start:end] + ("…" if end < len(flat) else "")
 
 
 def history(conn: Connection, lineage_id: UUID) -> list[dict[str, Any]]:

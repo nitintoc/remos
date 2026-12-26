@@ -54,3 +54,8 @@ def describe_actors(conn: Connection, actor_ids: list[UUID]) -> dict[UUID, dict[
         {"ids": [str(i) for i in actor_ids]},
     ).all()
     return {UUID(str(r.id)): {"type": r.type, "name": r.name} for r in rows}
+
+
+def shop_currency(conn: Connection) -> str:
+    """The current shop's currency code, such as EUR (row-level security picks the shop)."""
+    return str(conn.execute(text("select currency from organizations")).scalar_one()).strip()

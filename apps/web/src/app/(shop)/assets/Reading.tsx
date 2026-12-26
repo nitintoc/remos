@@ -17,6 +17,7 @@ export type DocumentRead = {
   truncated: boolean;
   text_cut: boolean;
   has_text: boolean;
+  finding_facts: boolean;
 };
 
 type Block = { page: number; to_page: number | null; text: string };
@@ -25,7 +26,7 @@ type ReadText = { pages: number | null; read_pages: number | null; truncated: bo
 const POLL_MS = 5000;
 
 function active(r: DocumentRead): boolean {
-  return r.state === "waiting" || r.state === "reading" || r.recognising;
+  return r.state === "waiting" || r.state === "reading" || r.recognising || r.finding_facts;
 }
 
 /** Reading states of the shop's documents. Asks again every few seconds while any is still being read. */
@@ -61,7 +62,11 @@ export function readWords(read: DocumentRead | undefined): { status: string; typ
     return { status: t.unreadable(t.errors[read.error ?? ""] ?? t.errors.read_failed!), type: "", typeMissing: false };
   }
   const type = read.recognised_type ? t.types[read.recognised_type] ?? read.recognised_type : null;
-  const status = read.state === "waiting" ? t.waiting : read.state === "reading" ? t.reading : read.recognising ? t.recognising : t.read;
+  const status = read.state === "waiting" ? t.waiting
+    : read.state === "reading" ? t.reading
+    : read.recognising ? t.recognising
+    : read.finding_facts ? t.findingFacts
+    : t.read;
   return {
     status,
     type: type ?? (read.state === "read" && !read.recognising ? t.notRecognised : t.notYet),

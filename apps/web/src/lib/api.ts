@@ -84,6 +84,8 @@ export type Asset = {
   created_at: string;
   created_by: Actor;
   flags: string[];
+  /** Where a search matched in a document's read text (only when searching). */
+  match?: { page: number; to_page: number | null; snippet: string } | null;
 };
 
 export type PasteCell = { column: string; code: string };

@@ -21,7 +21,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Engine, text
 
 from app import ai
-from app.assets import ReadResult, TextBlock, reading
+from app.assets import ReadResult, TextBlock, reading, revise
 from app.core import config
 from app.core.errors import AppError
 from tests.ai_fakes import FakeProvider, unavailable
@@ -67,6 +67,7 @@ def empty_queue(migrator_engine: Engine) -> None:
                 "where state = 'read' and recognised_type is null"
             )
         )
+        conn.execute(text("update document_reads set suggest_tries = 3 where suggested_at is null"))
 
 
 class FakeReader:
@@ -139,7 +140,8 @@ def test_a_document_is_read_then_its_type_recognised(client: TestClient) -> None
     new_shop(client)
     file_id = upload(client, "PO-4471 Stahlhandel.pdf", PDF)
     reader, provider = FakeReader(), FakeProvider(replies=[kind("purchase_order")])
-    assert run_all(reader, ai.AiAdapter([provider])) == 2  # read, then recognise
+    # read, recognise, then look for suggestions (this fake AI has none to give)
+    assert run_all(reader, ai.AiAdapter([provider])) == 3
     assert reader.sent == [("application/pdf", PDF)]  # bytes and checked type, nothing else
     state = reads(client)[file_id]
     assert state["has_text"] and state["recognising"] is False
@@ -162,7 +164,7 @@ def test_ai_sees_the_text_only_as_labelled_quoted_data(client: TestClient) -> No
     upload(client, "PO-4471 Stahlhandel Beispiel.pdf", PDF)
     provider = FakeProvider(replies=[kind("purchase_order")])
     run_all(FakeReader(), ai.AiAdapter([provider]))
-    [request] = provider.received
+    [request] = [r for r in provider.received if r.purpose == "document_type"]
     assert request.purpose == "document_type"
     assert all(p.label == ai.Label.DRAWING_OR_CAD for p in request.parts)
     joined = "\n".join(p.text or "" for p in request.parts)
@@ -333,3 +335,81 @@ def test_nothing_from_the_text_reaches_the_logs(
     run_all(FakeReader(), ai.AiAdapter([FakeProvider(replies=[kind("purchase_order")])]))
     for secret in ("PO-4471", "Stahlhandel", "2.35", "1.0503"):
         assert secret not in caplog.text
+
+
+# Searching inside documents (asked for by the product owner, 2026-12-26). The search box on the
+# Assets page also finds documents by the text that was read, and says where it matched.
+
+
+def search(client: TestClient, q: str) -> list[dict[str, Any]]:
+    r = client.get("/api/assets", params={"q": q, "kind": "document"})
+    assert r.status_code == 200, r.text
+    return r.json()["items"]
+
+
+def test_search_finds_a_document_by_its_text_and_says_where(client: TestClient) -> None:
+    new_shop(client)
+    file_id = upload(client, "scan_0001.pdf", PDF)
+    assert search(client, "1.0503") == []  # not read yet
+    long_text = "Delivery terms: free house. " * 6 + ORDER_TEXT + " Payment in 30 days." * 6
+    reader = FakeReader(
+        ReadResult(blocks=[TextBlock(1, "Stahlhandel"), TextBlock(2, long_text, 3)])
+    )
+    run_all(reader, ai.AiAdapter([FakeProvider(replies=[kind("purchase_order")])]))
+    [found] = search(client, "c45 (1.0503)")  # any letter case, brackets and dots as typed
+    assert found["file_id"] == file_id
+    match = found["match"]
+    assert (match["page"], match["to_page"]) == (2, 3)
+    assert "C45 (1.0503)" in match["snippet"]
+    assert len(match["snippet"]) <= 200
+    assert match["snippet"].startswith("…") and match["snippet"].endswith("…")
+
+
+def test_a_name_match_needs_no_text_match(client: TestClient) -> None:
+    new_shop(client)
+    upload(client, "PO-4471 Stahlhandel.pdf", PDF)
+    [found] = search(client, "Stahlhandel")
+    assert found["match"] is None
+
+
+def test_search_wildcards_are_taken_literally(client: TestClient) -> None:
+    new_shop(client)
+    upload(client, "a.pdf", PDF)
+    run_all(FakeReader(), ai.AiAdapter([FakeProvider(replies=[kind("purchase_order")])]))
+    assert search(client, "%") == []
+    assert search(client, "PO_4471") == []
+    assert len(search(client, "PO-4471")) == 1
+
+
+def test_search_never_finds_another_shops_text(client: TestClient) -> None:
+    new_shop(client)
+    upload(client, "a.pdf", PDF)
+    run_all(FakeReader(), ai.AiAdapter([FakeProvider(replies=[kind("purchase_order")])]))
+    client.post("/api/auth/logout")
+    new_shop(client)
+    assert search(client, "PO-4471") == []
+
+
+def test_an_archived_document_is_found_only_when_asked(
+    client: TestClient, app_engine: Engine
+) -> None:
+    new_shop(client)
+    file_id = upload(client, "a.pdf", PDF)
+    run_all(FakeReader(), ai.AiAdapter([FakeProvider(replies=[kind("purchase_order")])]))
+    doc = document(client, file_id)
+    with app_engine.begin() as conn:  # a new revision, archived (rule 5: never changed in place)
+        conn.execute(text("select set_config('app.org_id', :o, true)"), {"o": org_id(client)})
+        actor = conn.execute(text("select id from actors where type = 'system'")).scalar_one()
+        revise(
+            conn,
+            UUID(org_id(client)),
+            actor,
+            UUID(doc["lineage_id"]),
+            doc["revision"],
+            doc["name"],
+            doc["data"],
+            True,
+        )
+    assert search(client, "PO-4471") == []
+    r = client.get("/api/assets", params={"q": "PO-4471", "include_archived": "true"})
+    assert [d["file_id"] for d in r.json()["items"]] == [file_id]

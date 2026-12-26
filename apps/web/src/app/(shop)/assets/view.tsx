@@ -11,6 +11,7 @@ import { COLUMNS, EDITABLE, FIELDS, KINDS, type Kind } from "./fields";
 import { formatValue, isMissing } from "./format";
 import { HistoryPanel } from "./HistoryPanel";
 import { PastePanel } from "./PastePanel";
+import { FoundInDocuments } from "./Suggestions";
 import { ReadTextPanel, canShowText, readWords, useReads, type DocumentRead } from "./Reading";
 import { Wages } from "./Wages";
 import styles from "./assets.module.css";
@@ -121,12 +122,9 @@ export default function AssetsPage() {
             {kind === "document" && (
               <>
                 <DocumentDrop onUploaded={() => reload()} />
-                <div className={styles.found}>
-                  <h3 className={styles.formTitle}>{t.documents.foundTitle}</h3>
-                  <p className="quiet" style={{ margin: 0 }}>
-                    <span className={styles.badge}>{t.notBuilt.badge}</span> {t.documents.foundBody}
-                  </p>
-                </div>
+                <FoundInDocuments
+                  version={version * 1000 + Object.values(reads).filter((r) => r.finding_facts).length}
+                  onChanged={reload} />
               </>
             )}
 
@@ -188,6 +186,14 @@ function AssetTable({ kind, rows, machines, reads, onText, onEdit, onHistory }: 
                 {kind === "document" && a.file_id ? (
                   <a href={`/api/files/${a.file_id}`} download>{a.name}</a>
                 ) : a.name}
+                {a.match && (
+                  <span className={styles.match}>
+                    {a.match.to_page && a.match.to_page !== a.match.page
+                      ? t.reading.pages(a.match.page, a.match.to_page)
+                      : t.reading.page(a.match.page)}
+                    : {a.match.snippet}
+                  </span>
+                )}
                 {a.flags.includes("reorder") && <span className={styles.reorder}>{t.assets.reorder}</span>}
                 {a.archived && <span className={styles.badge}>{t.assets.fields.archived}</span>}
               </th>

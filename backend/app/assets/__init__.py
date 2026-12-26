@@ -16,6 +16,9 @@ from app.assets.service import (
     search_revisions,
     superseded,
 )
+from app.assets.suggesting import accept as accept_suggestion
+from app.assets.suggesting import ignore as ignore_suggestion
+from app.assets.suggesting import list_pending as list_suggestions
 
 __all__ = [
     "ReadResult",
@@ -24,6 +27,9 @@ __all__ = [
     "list_reads",
     "read_text",
     "reading_loop",
+    "accept_suggestion",
+    "ignore_suggestion",
+    "list_suggestions",
     "Download",
     "document_revision_for_file",
     "open_file",

@@ -23,10 +23,11 @@ from pydantic import BaseModel, ConfigDict
 from sqlalchemy import Connection, text
 
 from app import ai
+from app.assets import suggesting
 from app.assets.files import open_file
 from app.assets.reader import KINDS, ReadResult
 from app.assets.service import revise
-from app.core.actors import system_actor
+from app.core.actors import shop_currency, system_actor
 from app.core.db import get_engine, org_transaction
 from app.core.errors import AppError
 
@@ -67,7 +68,7 @@ class Reader(Protocol):
 class Claim:
     org_id: UUID
     file_id: UUID
-    job: Literal["read", "recognise"]
+    job: Literal["read", "recognise", "suggest"]
 
 
 def claim(stale: str = STALE) -> Claim | None:
@@ -91,8 +92,10 @@ async def run_one(reader: Reader, adapter: ai.AiAdapter, stale: str = STALE) -> 
         return False
     if job.job == "read":
         await _read(reader, adapter, job)
-    else:
+    elif job.job == "recognise":
         await _recognise(adapter, job)
+    else:
+        await _suggest(adapter, job)
     return True
 
 
@@ -273,13 +276,84 @@ def _recognised(job: Claim, kind: str) -> None:
         _record(conn, job, {"status": "read", "recognised_type": kind})
 
 
+def _facts_context(job: Claim) -> tuple[suggesting.Context, ai.AiSettings, UUID | None]:
+    with org_transaction(job.org_id) as conn:
+        blocks: list[dict[str, Any]] = conn.execute(
+            text("select coalesce(blocks, '[]') from document_reads where file_id = :f"),
+            {"f": job.file_id},
+        ).scalar_one()
+        currency = shop_currency(conn)
+        document = conn.execute(
+            text(
+                "select id from assets where kind = 'document' and file_id = :f "
+                "order by revision desc limit 1"
+            ),
+            {"f": job.file_id},
+        ).scalar_one_or_none()
+        ctx = suggesting.Context(blocks, suggesting.entries(conn), currency)
+        return ctx, ai.load(conn), UUID(str(document)) if document else None
+
+
+async def _suggest(adapter: ai.AiAdapter, job: Claim) -> None:
+    """AI looks for facts; each is checked before it is stored (suggesting.check)."""
+    ctx, settings, document = await asyncio.to_thread(_facts_context, job)
+    if document is None:
+        await asyncio.to_thread(_suggested, job, ctx, None, [], False)
+        return
+    request, cut = suggesting.request(job.org_id, ctx)
+    try:
+        result = await adapter.run(request, settings)
+    except ai.AiError:
+        await asyncio.to_thread(_suggest_failed, job)
+        return
+    output = result.output
+    assert isinstance(output, suggesting.Proposals)
+    await asyncio.to_thread(_suggested, job, ctx, document, output.suggestions, cut)
+
+
+def _suggest_failed(job: Claim) -> None:
+    with org_transaction(job.org_id) as conn:
+        conn.execute(
+            text(
+                "update document_reads set suggest_tries = suggest_tries + 1, claimed_at = null, "
+                "next_try_at = now() + cast(:w as interval) where file_id = :f"
+            ),
+            {"w": RETRY_AI, "f": job.file_id},
+        )
+
+
+def _suggested(
+    job: Claim,
+    ctx: suggesting.Context,
+    document: UUID | None,
+    proposals: list[suggesting.Proposal],
+    cut: bool,
+) -> None:
+    with org_transaction(job.org_id) as conn:
+        if document is not None:
+            checked = [c for p in proposals if (c := suggesting.check(p, ctx)) is not None]
+            suggesting.store(conn, job.org_id, document, checked)
+        conn.execute(
+            text(
+                "update document_reads set suggested_at = now(), suggest_cut = :c, "
+                "suggest_tries = suggest_tries + 1, claimed_at = null where file_id = :f"
+            ),
+            {"c": cut, "f": job.file_id},
+        )
+
+
 def list_reads(conn: Connection) -> dict[str, dict[str, Any]]:
     """Where reading stands for every document of the current shop (row-level security)."""
     rows = conn.execute(
         text(
             "select file_id, state, error, recognised_type, recognise_tries, pages, read_pages, "
-            "truncated, text_cut, blocks is not null as has_text from document_reads"
-        )
+            "truncated, text_cut, blocks is not null as has_text, "
+            "(state = 'read' and recognised_type is not null "
+            " and recognised_type not in ('cad', 'drawing') and blocks is not null "
+            " and suggested_at is null and suggest_tries < :max) as finding_facts "
+            "from document_reads"
+        ),
+        {"max": MAX_TRIES},
     ).mappings()
     return {
         str(r["file_id"]): {

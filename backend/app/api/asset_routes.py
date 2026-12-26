@@ -11,7 +11,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
-from app import assets
+from app import assets, record
 from app.api.deps import current_principal
 from app.assets import files, paste, wages
 from app.core.actors import person_actor
@@ -147,6 +147,37 @@ def document_text(file_id: UUID, p: Signed) -> dict[str, Any]:
     """What was read. Same permission as downloading the file: every member of the shop."""
     with org_transaction(p.org_id, p.user_id) as conn:
         return assets.read_text(conn, file_id)
+
+
+@router.get("/suggestions")
+def list_suggestions(p: Signed) -> dict[str, Any]:
+    with org_transaction(p.org_id, p.user_id) as conn:
+        return {"items": assets.list_suggestions(conn)}
+
+
+@router.post("/suggestions/{suggestion_id}/accept")
+def accept_suggestion(suggestion_id: UUID, p: Signed) -> dict[str, Any]:
+    """Every member may accept (step 7 defaults). The new revision is based on the document."""
+    with org_transaction(p.org_id, p.user_id) as conn:
+        actor = person_actor(conn, p.org_id, p.user_id)
+        result = assets.accept_suggestion(conn, p.org_id, actor, suggestion_id)
+        record.link(
+            conn,
+            "asset",
+            UUID(result["revision"]["id"]),
+            "based_on",
+            "asset",
+            UUID(result["document_revision_id"]),
+        )
+        return result
+
+
+@router.post("/suggestions/{suggestion_id}/ignore")
+def ignore_suggestion(suggestion_id: UUID, p: Signed) -> dict[str, Any]:
+    with org_transaction(p.org_id, p.user_id) as conn:
+        actor = person_actor(conn, p.org_id, p.user_id)
+        assets.ignore_suggestion(conn, actor, suggestion_id)
+        return {"ok": True}
 
 
 @router.get("/wages")
