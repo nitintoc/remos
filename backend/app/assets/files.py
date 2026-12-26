@@ -171,6 +171,10 @@ def save_document(
             {"file_name": file_name, "status": "not_read"},
             file_id=UUID(str(file_id)),
         )
+        conn.execute(  # waits to be read (reading.py)
+            text("insert into document_reads (org_id, file_id) values (:o, :f)"),
+            {"o": org_id, "f": file_id},
+        )
         return get_revision(conn, asset_id)
     except BaseException:
         stored.path.unlink(missing_ok=True)

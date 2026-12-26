@@ -136,6 +136,19 @@ def download_file(file_id: UUID, p: Signed) -> FileResponse:
     )
 
 
+@router.get("/documents/reads")
+def document_reads(p: Signed) -> dict[str, Any]:
+    with org_transaction(p.org_id, p.user_id) as conn:
+        return {"items": assets.list_reads(conn)}
+
+
+@router.get("/documents/{file_id}/text")
+def document_text(file_id: UUID, p: Signed) -> dict[str, Any]:
+    """What was read. Same permission as downloading the file: every member of the shop."""
+    with org_transaction(p.org_id, p.user_id) as conn:
+        return assets.read_text(conn, file_id)
+
+
 @router.get("/wages")
 def list_wages(p: Signed) -> dict[str, Any]:
     require_role(p, Role.OWNER)  # and again inside the database (wages_for_owner)

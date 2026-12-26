@@ -84,7 +84,7 @@ test("documents are stored, programs are refused, wages stay hidden until asked"
   await input.setInputFiles({ name: "Zeichnung Halter.pdf", mimeType: "application/pdf", buffer: big });
   await expect(page.getByText("Zeichnung Halter.pdf is stored.")).toBeVisible();
   const row = docs.getByRole("row", { name: /Zeichnung Halter\.pdf/ });
-  await expect(row).toContainText("Not read yet · M2");
+  await expect(row).toContainText("Waiting to be read"); // this test server has no document reader
 
   // The whole 12 MB file arrives (the web server must not cut it), and comes back as a download.
   const href = await row.getByRole("link", { name: "Zeichnung Halter.pdf" }).getAttribute("href");

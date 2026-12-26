@@ -11,10 +11,11 @@ import { COLUMNS, EDITABLE, FIELDS, KINDS, type Kind } from "./fields";
 import { formatValue, isMissing } from "./format";
 import { HistoryPanel } from "./HistoryPanel";
 import { PastePanel } from "./PastePanel";
+import { ReadTextPanel, canShowText, readWords, useReads, type DocumentRead } from "./Reading";
 import { Wages } from "./Wages";
 import styles from "./assets.module.css";
 
-type Panel = { kind: Kind; mode: "add" | "paste" } | { kind: Kind; mode: "edit" | "history"; asset: Asset };
+type Panel = { kind: Kind; mode: "add" | "paste" } | { kind: Kind; mode: "edit" | "history" | "text"; asset: Asset };
 
 export default function AssetsPage() {
   const t = messages();
@@ -30,6 +31,7 @@ export default function AssetsPage() {
   const [version, setVersion] = useState(0);
 
   const reload = useCallback(() => setVersion((v) => v + 1), []);
+  const reads = useReads(version);
 
   useEffect(() => {
     let live = true;
@@ -138,6 +140,9 @@ export default function AssetsPage() {
             {mine?.mode === "paste" && (
               <PastePanel kind={kind} onCancel={() => setPanel(null)} onSaved={(n) => done(t.paste.saved(n))} />
             )}
+            {mine?.mode === "text" && (
+              <ReadTextPanel key={mine.asset.id} asset={mine.asset} onClose={() => setPanel(null)} />
+            )}
             {mine?.mode === "history" && (
               <HistoryPanel key={mine.asset.id} asset={mine.asset} machines={machines} onClose={() => setPanel(null)} />
             )}
@@ -145,7 +150,8 @@ export default function AssetsPage() {
             {rows.length === 0 ? (
               <p className="quiet" style={{ margin: 0 }}>{t.assets.empty(t.assets.kinds[kind]!.toLowerCase())}</p>
             ) : (
-              <AssetTable kind={kind} rows={rows} machines={machines}
+              <AssetTable kind={kind} rows={rows} machines={machines} reads={reads}
+                onText={(a) => { setNote(""); setPanel({ kind, mode: "text", asset: a }); }}
                 onEdit={(a) => { setNote(""); setPanel({ kind, mode: "edit", asset: a }); }}
                 onHistory={(a) => { setNote(""); setPanel({ kind, mode: "history", asset: a }); }} />
             )}
@@ -158,8 +164,9 @@ export default function AssetsPage() {
   );
 }
 
-function AssetTable({ kind, rows, machines, onEdit, onHistory }: {
-  kind: Kind; rows: Asset[]; machines: Asset[]; onEdit: (a: Asset) => void; onHistory: (a: Asset) => void;
+function AssetTable({ kind, rows, machines, reads, onText, onEdit, onHistory }: {
+  kind: Kind; rows: Asset[]; machines: Asset[]; reads: Record<string, DocumentRead>;
+  onText: (a: Asset) => void; onEdit: (a: Asset) => void; onHistory: (a: Asset) => void;
 }) {
   const t = messages();
   const editable = EDITABLE.includes(kind);
@@ -184,8 +191,15 @@ function AssetTable({ kind, rows, machines, onEdit, onHistory }: {
                 {a.flags.includes("reorder") && <span className={styles.reorder}>{t.assets.reorder}</span>}
                 {a.archived && <span className={styles.badge}>{t.assets.fields.archived}</span>}
               </th>
-              {COLUMNS[kind].map((c) => <Cell key={c} asset={a} column={c} type={types[c]} machines={machines} />)}
+              {COLUMNS[kind].map((c) => (
+                <Cell key={c} asset={a} column={c} type={types[c]} machines={machines} read={a.file_id ? reads[a.file_id] : undefined} />
+              ))}
               <td className={styles.actions}>
+                {kind === "document" && a.file_id && canShowText(reads[a.file_id]) && (
+                  <button type="button" className="btn-link" onClick={() => onText(a)} aria-label={`${t.reading.show}: ${a.name}`}>
+                    {t.reading.show}
+                  </button>
+                )}
                 {editable && (
                   <button type="button" className="btn-link" onClick={() => onEdit(a)} aria-label={`${t.assets.edit}: ${a.name}`}>
                     {t.assets.edit}
@@ -203,12 +217,18 @@ function AssetTable({ kind, rows, machines, onEdit, onHistory }: {
   );
 }
 
-function Cell({ asset, column, type, machines }: { asset: Asset; column: string; type?: string; machines: Asset[] }) {
+function Cell({ asset, column, type, machines, read }: {
+  asset: Asset; column: string; type?: string; machines: Asset[]; read?: DocumentRead;
+}) {
   const t = messages();
   const d = asset.data;
   let text: string;
   let missing: boolean;
-  if (column === "travel") {
+  if (asset.kind === "document" && (column === "status" || column === "recognised_type")) {
+    const words = readWords(read);
+    missing = column === "recognised_type" && words.typeMissing && read?.state !== "unreadable";
+    text = column === "status" ? words.status : words.type;
+  } else if (column === "travel") {
     const parts = [d.travel_x_mm, d.travel_y_mm, d.travel_z_mm];
     missing = parts.every(isMissing);
     text = missing ? t.common.missing : parts.map((p) => (isMissing(p) ? "?" : String(p))).join(" × ");

@@ -7,9 +7,10 @@ Prompts and answers are never logged or recorded.
 """
 
 import asyncio
+import contextlib
 import logging
 import time
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import AsyncGenerator, Callable, Mapping, Sequence
 from uuid import UUID
 
 from pydantic import ValidationError
@@ -55,6 +56,17 @@ class AiAdapter:
 
     def waiting(self, name: str) -> int:
         return self._waiting.get(name, 0)
+
+    @contextlib.asynccontextmanager
+    async def hold(self, name: str) -> AsyncGenerator[None]:
+        """Keeps the provider's slot while other heavy work runs on the same computer (reading
+        documents, decision 0014), so the two take turns instead of slowing each other down."""
+        slot = self._slot(name)
+        await slot.acquire()
+        try:
+            yield
+        finally:
+            slot.release()
 
     def _slot(self, name: str) -> asyncio.Semaphore:
         key = (id(asyncio.get_running_loop()), name)

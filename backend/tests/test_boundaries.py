@@ -19,7 +19,7 @@ MODULES = sorted(p.name for p in APP.iterdir() if p.is_dir() and (p / "__init__.
 
 TABLE_OWNERS = {
     "core": ["organizations", "users", "memberships", "sessions", "actors", "active_versions"],
-    "assets": ["assets", "files", "wages", "wage_views", "suggestions"],
+    "assets": ["assets", "files", "wages", "wage_views", "suggestions", "document_reads"],
     "workflows": ["workflows", "runs", "run_steps"],
     "agents": ["agents"],
     "tools": ["tools", "tool_tests"],

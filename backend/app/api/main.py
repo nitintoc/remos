@@ -1,5 +1,9 @@
 """The FastAPI application. HTTP only: logic lives in the modules."""
 
+import asyncio
+import contextlib
+from collections.abc import AsyncGenerator
+
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -37,10 +41,30 @@ class SameOriginMiddleware:
         await self.app(scope, receive, send)
 
 
+@contextlib.asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
+    """Reads stored documents in the background while the API runs, when the reader is set up.
+    Until M3; from M3 the worker does it."""
+    task = None
+    if app.state.reader is not None:
+        task = asyncio.create_task(assets.reading_loop(app.state.reader, app.state.ai))
+    try:
+        yield
+    finally:
+        if task is not None:
+            task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await task
+
+
 def create_app() -> FastAPI:
     install_log_filters()
     app = FastAPI(
-        title=get_settings().product_name, docs_url=None, redoc_url=None, openapi_url=None
+        title=get_settings().product_name,
+        docs_url=None,
+        redoc_url=None,
+        openapi_url=None,
+        lifespan=lifespan,
     )
     app.add_middleware(SameOriginMiddleware)
     cfg = get_settings()

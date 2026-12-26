@@ -22,6 +22,7 @@ SEEDED_TABLES = [
     "actors",
     "files",
     "assets",
+    "document_reads",
     "wages",
     "wage_views",
     "tools",
@@ -113,6 +114,31 @@ def seed_shop(engine: Engine, label: str) -> dict[str, Row]:
                 "name": "Operator",
                 "file_id": rows["files"]["id"],
                 "created_by": p,
+            },
+        )
+        # Reading state for a second file, so the cross-shop test can add one for "files".
+        read_file = insert_row(
+            c,
+            "files",
+            {
+                "org_id": org,
+                "name": "order.pdf",
+                "mime": "application/pdf",
+                "size_bytes": 10,
+                "sha256": "\\x" + "00" * 32,
+                "storage_key": "k-" + secrets.token_hex(8),
+            },
+        )
+        rows["document_reads"] = insert_row(
+            c,
+            "document_reads",
+            {
+                "org_id": org,
+                "file_id": read_file["id"],
+                "state": "read",
+                "recognised_type": "purchase_order",
+                "blocks": [{"page": 1, "to_page": None, "text": "PO-1"}],
+                "finished_at": "2026-01-01T00:00:00Z",
             },
         )
         # Wages only through the owner-only functions (migration 0002); reading them logs a view.
