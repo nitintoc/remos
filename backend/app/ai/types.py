@@ -100,6 +100,16 @@ class ProviderUnavailable(Exception):  # noqa: N818 - reads as a state
     """The provider cannot be reached or is not ready. Carries no content."""
 
 
+class ProviderRefused(Exception):  # noqa: N818 - reads as a state
+    """The provider answered, but not with an answer: a rejected key, no credit, too many
+    requests, or a refusal. Only a code from AI_ERRORS: never the provider's message, which may
+    quote the request."""
+
+    def __init__(self, code: str) -> None:
+        super().__init__(code)
+        self.code = code
+
+
 # Codes the web app explains in plain words. The HTTP status says whose problem it is.
 AI_ERRORS = {
     "wage_blocked": 409,
@@ -108,6 +118,12 @@ AI_ERRORS = {
     "ai_unavailable": 503,
     "ai_invalid_output": 502,
     "ai_failed": 502,
+    # outside providers (step 8)
+    "ai_key_missing": 409,
+    "ai_key_rejected": 502,
+    "ai_no_credit": 502,
+    "ai_rate_limited": 503,
+    "ai_refused": 502,
 }
 
 

@@ -71,7 +71,13 @@ def create_app() -> FastAPI:
     local = ai.LocalProvider(
         cfg.local_ai_url, cfg.local_ai_model, timeout_seconds=cfg.local_ai_timeout_seconds
     )
-    app.state.ai = ai.AiAdapter([local])  # tests replace it with fakes
+    # Outside providers are always known here, but each shop uses one only after its owner has
+    # added it with a key (decision 0001); the adapter refuses the others.
+    outside = [
+        cls(getattr(cfg, f"{name}_model"), ai.provider_key, cfg.outside_ai_timeout_seconds)
+        for name, cls in ai.OUTSIDE_PROVIDERS.items()
+    ]
+    app.state.ai = ai.AiAdapter([local, *outside])  # tests replace it with fakes
     # Built-in tools run here. Script tools run only in the sandbox runner; without it they are
     # refused with sandbox_unavailable (rule 11).
     scripts = (

@@ -7,6 +7,7 @@ import { useSession } from "@/components/session";
 import { LoadError, Loading } from "@/components/States";
 import { ApiError, api, type AiStatus } from "@/lib/api";
 import { errorText, messages } from "@/lib/i18n";
+import { OutsideProviders } from "./Outside";
 
 export default function AiPage() {
   const t = messages();
@@ -79,7 +80,14 @@ export default function AiPage() {
           {!owner && ` ${t.ai.ownerOnly}`}
         </p>
         <p role="status" className="quiet" style={{ margin: 0, minHeight: "1.5em" }}>{note}</p>
-        <p className="quiet" style={{ margin: 0 }}>{t.ai.outsideLater}</p>
+      </section>
+
+      <section aria-labelledby="ai-outside" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+        <h2 id="ai-outside">{t.outside.title}</h2>
+        <p style={{ margin: 0 }}>
+          {status.default_provider === "local" ? t.outside.usingLocal : t.outside.usingOutside(t.outside.names[status.default_provider] ?? status.default_provider)}
+        </p>
+        <OutsideProviders owner={owner} onChanged={load} />
       </section>
     </div>
   );

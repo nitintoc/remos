@@ -40,6 +40,7 @@ services:
       REM_READER_SECRET: ${REM_READER_SECRET:?}
     volumes:
       - files:/var/lib/remfoundry/files   # uploaded files under random names (owner uid 10001)
+      - secrets:/var/lib/remfoundry/secrets   # outside AI keys (decision 0018); only the API
     networks: [default, sandbox, reader]
     depends_on:
       migrate: { condition: service_completed_successfully }
@@ -99,3 +100,4 @@ networks:
 volumes:
   pgdata:
   files:
+  secrets:

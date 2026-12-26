@@ -20,6 +20,7 @@ class Settings(BaseSettings):
     login_window_minutes: int = 15
     # Files (section 10.1). Stored under random names inside this folder, never under file names.
     file_store_dir: str = ".data/files"
+    secret_dir: str = ".data/secrets"  # noqa: S105 - a folder, not a secret (core/secrets.py)
     file_max_bytes: int = 100 * 1024 * 1024  # 100 MB (product owner default, M1)
     # Local AI (section 8.1, docs/decisions/0008). The package points this at its local-ai
     # service; for development, llama-server on this port. Empty means "not installed".
@@ -27,6 +28,12 @@ class Settings(BaseSettings):
     local_ai_model: str = "Qwen3.5-4B"  # display name of the bundled model file
     local_ai_runs_on: Literal["processor", "graphics"] = "processor"
     local_ai_timeout_seconds: float = 300
+    # Outside AI providers (decision 0001). Model names live here, never in code paths; step 9
+    # compares them. Each shop adds its own key on the AI page.
+    anthropic_model: str = "claude-sonnet-5-6"
+    openai_model: str = "gpt-6.2-sol"
+    mistral_model: str = "mistral-large-4-0"
+    outside_ai_timeout_seconds: float = 120
     # CAD analyzer (section 9.2): limits for the separate reader process.
     cad_timeout_seconds: float = 60
     cad_memory_mb: int = 2048

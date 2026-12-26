@@ -242,13 +242,22 @@ async def _recognise(adapter: ai.AiAdapter, job: Claim) -> None:
         max_output_tokens=40,
     )
     try:
-        result = await adapter.run(request, settings)
+        result = await adapter.run(_inside_if_kept(request, settings), settings)
     except ai.AiError:
         await asyncio.to_thread(_recognise_failed, job)
         return
     output = result.output
     assert isinstance(output, DocumentType)
     await asyncio.to_thread(_recognised, job, output.type)
+
+
+def _inside_if_kept(request: ai.AiRequest, settings: ai.AiSettings) -> ai.AiRequest:
+    """While drawings stay inside, document work uses the AI on this computer, whatever the
+    default (decision 0018; the AI page says so). Otherwise an outside default would refuse
+    every document and reading would stop."""
+    if settings.keep_files_inside:
+        return request.model_copy(update={"provider": "local"})
+    return request
 
 
 def _recognise_failed(job: Claim) -> None:
@@ -303,7 +312,7 @@ async def _suggest(adapter: ai.AiAdapter, job: Claim) -> None:
         return
     request, cut = suggesting.request(job.org_id, ctx)
     try:
-        result = await adapter.run(request, settings)
+        result = await adapter.run(_inside_if_kept(request, settings), settings)
     except ai.AiError:
         await asyncio.to_thread(_suggest_failed, job)
         return

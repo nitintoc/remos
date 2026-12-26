@@ -76,6 +76,9 @@ export function AiTest({ autoStart = false, label }: { autoStart?: boolean; labe
           <div className="appear">
             <p style={{ margin: 0, fontSize: 18 }}>{state.result.answer}</p>
             <p className="quiet" style={{ margin: "6px 0 0" }}>{t.ai.answeredIn(state.result.seconds)}</p>
+            <p className="quiet" style={{ margin: "2px 0 0" }}>
+              {t.ai.answeredBy(state.result.provider === "local" ? t.outside.thisComputer : (t.outside.names[state.result.provider] ?? state.result.provider), state.result.model)}
+            </p>
           </div>
         )}
         {state.step === "cancelled" && <p className="quiet" style={{ margin: 0 }}>{t.ai.cancelled}</p>}

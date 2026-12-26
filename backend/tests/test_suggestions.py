@@ -389,7 +389,7 @@ def test_keep_drawings_inside_blocks_an_outside_provider(
         conn.execute(
             text(
                 "insert into ai_settings (org_id, providers, default_provider, keep_files_inside) "
-                "values (:o, array['local','outside'], 'outside', true)"
+                "values (:o, array['local','anthropic'], 'anthropic', true)"
             ),
             {"o": org},
         )
@@ -401,7 +401,7 @@ def test_keep_drawings_inside_blocks_an_outside_provider(
             {"b": json.dumps([{"page": 1, "to_page": None, "text": ORDER}]), "f": file_id},
         )
     outside = ai_that_suggests(proposal())
-    outside.name, outside.is_inside = "outside", False
+    outside.name, outside.is_inside = "anthropic", False
     run_all(FakeReader(), ai.AiAdapter([FakeProvider(), outside]))
     assert outside.received == []
     assert pending(client) == []

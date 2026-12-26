@@ -24,6 +24,7 @@ from app.ai.types import (
     AiResult,
     AiSettings,
     CallRecord,
+    ProviderRefused,
     ProviderReply,
     ProviderUnavailable,
 )
@@ -143,6 +144,9 @@ class AiAdapter:
         except ProviderUnavailable:
             await record("unavailable")
             raise AiError("ai_unavailable") from None
+        except ProviderRefused as refused:
+            await record("unavailable" if refused.code == "ai_rate_limited" else "failed")
+            raise AiError(refused.code) from None
         except AiError:
             raise
         except Exception as exc:  # noqa: BLE001 - provider errors may quote content: log the type only

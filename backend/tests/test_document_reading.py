@@ -254,12 +254,12 @@ def test_keep_drawings_inside_blocks_an_outside_provider(
         conn.execute(
             text(
                 "insert into ai_settings (org_id, providers, default_provider, keep_files_inside) "
-                "values (:o, array['local','outside'], 'outside', true)"
+                "values (:o, array['local','anthropic'], 'anthropic', true)"
             ),
             {"o": org},
         )
     file_id = upload(client, "PO.pdf", PDF)
-    outside = FakeProvider(name="outside", is_inside=False, replies=[kind("invoice")])
+    outside = FakeProvider(name="anthropic", is_inside=False, replies=[kind("invoice")])
     run_all(FakeReader(), ai.AiAdapter([FakeProvider(), outside]))
     assert outside.received == []
     assert reads(client)[file_id]["recognised_type"] is None

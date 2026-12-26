@@ -3,10 +3,10 @@
 import asyncio
 import time
 from collections.abc import Coroutine
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, Request, Response
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, StringConstraints
 
 from app import ai
 from app.api.deps import current_principal
@@ -107,3 +107,81 @@ def intro_seen(p: Signed) -> Response:
     with org_transaction(p.org_id, p.user_id) as conn:
         ai.set_intro_seen(conn)
     return Response(status_code=204)
+
+
+# --- outside providers (step 8, decisions 0001 and 0018) -------------------------------------
+
+NAMES = {"anthropic": "Anthropic (Claude)", "openai": "OpenAI (ChatGPT)", "mistral": "Mistral"}
+
+
+class ProviderIn(BaseModel):
+    """A key someone pastes once. Checked for shape here; never echoed in errors."""
+
+    model_config = ConfigDict(extra="forbid")
+    provider: Literal["anthropic", "openai", "mistral"]
+    key: Annotated[str, StringConstraints(min_length=20, max_length=400, pattern=r"^[\x21-\x7e]+$")]
+
+
+class DefaultIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    provider: str
+
+
+@router.get("/providers")
+async def providers(request: Request, p: Signed) -> dict[str, Any]:
+    """Everyone may look; only owners change. No key, and no part of one, ever leaves the API."""
+    s = await asyncio.to_thread(_settings, p)
+    known = adapter(request).providers
+    return {
+        "items": [
+            {
+                "name": n,
+                "title": t,
+                "model": getattr(known.get(n), "model", None),  # set by whoever runs the server
+                "added": n in s.providers,
+                "default": s.default_provider == n,
+            }
+            for n, t in NAMES.items()
+        ],
+        "uses": ai.data_use(s),
+        "keep_files_inside": s.keep_files_inside,
+    }
+
+
+@router.post("/providers")
+async def add_provider(body: ProviderIn, request: Request, p: Signed) -> dict[str, Any]:
+    """Tries the key with the fixed test question first; keeps it only if that works."""
+    require_role(p, Role.OWNER)
+    known = adapter(request).providers.get(body.provider)
+    if not isinstance(known, ai.OUTSIDE_PROVIDERS[body.provider]):
+        raise ai.AiError("provider_not_allowed")
+    trial = ai.AiAdapter([known.with_key(body.key)])
+    settings = ai.AiSettings(
+        providers=("local", body.provider), default_provider=body.provider, keep_files_inside=True
+    )
+    await trial.run(ai.quick_test_request(p.org_id), settings)
+
+    def save() -> None:
+        with org_transaction(p.org_id, p.user_id) as conn:
+            ai.add_provider(conn, p.org_id, body.provider, body.key)
+
+    await asyncio.to_thread(save)
+    return {"provider": body.provider, "added": True}
+
+
+@router.delete("/providers/{name}")
+def remove_provider(name: str, p: Signed) -> dict[str, Any]:
+    require_role(p, Role.OWNER)
+    if name not in ai.OUTSIDE:
+        raise ai.AiError("provider_not_allowed")
+    with org_transaction(p.org_id, p.user_id) as conn:
+        ai.remove_provider(conn, p.org_id, name)
+    return {"provider": name, "added": False}
+
+
+@router.put("/default")
+def choose_default(body: DefaultIn, p: Signed) -> dict[str, Any]:
+    require_role(p, Role.OWNER)
+    with org_transaction(p.org_id, p.user_id) as conn:
+        ai.set_default_provider(conn, body.provider)
+    return {"default_provider": body.provider}

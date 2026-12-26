@@ -26,6 +26,9 @@ ENV PATH=/opt/remfoundry/backend/.venv/bin:$PATH PYTHONDONTWRITEBYTECODE=1 PYTHO
 # Stored files (M1). Owned by rem, so the "files" volume mounted here gets the same owner.
 RUN mkdir -p /var/lib/remfoundry/files && chown rem:rem /var/lib/remfoundry/files && chmod 700 /var/lib/remfoundry/files
 ENV REM_FILE_STORE_DIR=/var/lib/remfoundry/files
+# The secret store (decision 0018): keys people give the app, readable only by this user.
+RUN mkdir -p /var/lib/remfoundry/secrets && chown rem:rem /var/lib/remfoundry/secrets && chmod 700 /var/lib/remfoundry/secrets
+ENV REM_SECRET_DIR=/var/lib/remfoundry/secrets
 USER rem
 EXPOSE 8000
 CMD ["uvicorn", "app.api.main:app", "--host", "0.0.0.0", "--port", "8000"]

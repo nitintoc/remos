@@ -34,4 +34,5 @@ exec docker run --rm --init "${tty[@]}" --name remos-dev-api "${common[@]}" \
   -e REM_SANDBOX_URL="${REM_SANDBOX_URL:-http://127.0.0.1:8100}" -e REM_SANDBOX_SECRET \
   -e REM_READER_URL="${REM_READER_URL:-http://127.0.0.1:8110}" -e REM_READER_SECRET \
   -v remos-dev-files:/files -e REM_FILE_STORE_DIR=/files \
+  -v remos-dev-secrets:/secrets -e REM_SECRET_DIR=/secrets \
   remos-dev-python /venv/bin/python -m uvicorn app.api.main:app --host 127.0.0.1 --port 8000
