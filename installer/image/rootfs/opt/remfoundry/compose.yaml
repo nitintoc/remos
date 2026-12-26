@@ -36,9 +36,11 @@ services:
       REM_PUBLIC_ORIGIN: http://localhost:3000
       REM_SANDBOX_URL: http://sandbox:8100
       REM_SANDBOX_SECRET: ${REM_SANDBOX_SECRET:?}
+      REM_READER_URL: http://reader:8110
+      REM_READER_SECRET: ${REM_READER_SECRET:?}
     volumes:
       - files:/var/lib/remfoundry/files   # uploaded files under random names (owner uid 10001)
-    networks: [default, sandbox]
+    networks: [default, sandbox, reader]
     depends_on:
       migrate: { condition: service_completed_successfully }
 
@@ -54,6 +56,23 @@ services:
       # Docker access is as strong as administrator rights: only this service has it.
       - /var/run/docker.sock:/var/run/docker.sock
     networks: [sandbox]     # internal: only the API reaches it; no way out
+
+  reader:                   # reads documents with Docling, offline (spec 10.1, decision 0014)
+    image: remfoundry/doc-reader:${REM_VERSION:?}
+    restart: unless-stopped
+    environment:
+      REM_READER_SECRET: ${REM_READER_SECRET:?}
+      REM_READER_HOST: 0.0.0.0
+      REM_READER_PORT: "8110"
+    # Gets file bytes from the API only: no volumes, no database, no way out.
+    networks: [reader]
+    read_only: true
+    tmpfs:
+      - /tmp:size=512m
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 3g
+    memswap_limit: 3g
 
   web:
     image: remfoundry/web:${REM_VERSION:?}
@@ -73,6 +92,8 @@ services:
 
 networks:
   sandbox:
+    internal: true
+  reader:
     internal: true
 
 volumes:

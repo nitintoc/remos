@@ -6,7 +6,7 @@ from fastapi.responses import JSONResponse
 from starlette.datastructures import Headers
 from starlette.types import ASGIApp, Receive, Scope, Send
 
-from app import ai, tools
+from app import ai, assets, tools
 from app.api import ai_routes, asset_routes, auth_routes, record_routes, tool_routes
 from app.core.config import get_settings
 from app.core.errors import AppError, InvalidInput, pydantic_code
@@ -53,6 +53,12 @@ def create_app() -> FastAPI:
     scripts = (
         tools.SandboxClient(cfg.sandbox_url, cfg.sandbox_secret, cfg.sandbox_timeout_seconds)
         if cfg.sandbox_url and cfg.sandbox_secret.get_secret_value()
+        else None
+    )
+    # Documents are read only by the separate reader; without it they wait as "not read".
+    app.state.reader = (
+        assets.ReaderClient(cfg.reader_url, cfg.reader_secret)
+        if cfg.reader_url and cfg.reader_secret.get_secret_value()
         else None
     )
     app.state.tools = tools.ToolRunners(

@@ -26,6 +26,16 @@ Last checked 2026-12-26 from installed package metadata; Open CASCADE and FreeIm
 | gVisor (runsc, containerd-shim-runsc-v1) | release-20261225.0 | Apache-2.0 | WSL image (sandbox runtime, M2) |
 | docker-cli (Debian package) | 26.1.5+dfsg1 | Apache-2.0 | sandbox runner image |
 | python:3.12-slim-trixie (base of both sandbox images) | 3.12 | PSF-2.0 and Debian package licences | sandbox images |
+| docling, docling-slim, docling-core, docling-ibm-models, docling-parse | 2.159.2, 2.159.2, 2.110.0, 4.0.6, 7.29.1 | MIT | document reader image (M2 step 7) |
+| torch, torchvision (CPU builds) | 2.16.0+cpu, 0.29.2+cpu | BSD-3-Clause, with bundled parts under Apache-2.0, BSD-2-Clause, BSL-1.0, ISC, MIT, Zlib | document reader image |
+| onnxruntime | 1.32.0 | MIT | document reader image (scan reading) |
+| rapidocr | 3.10.1 | Apache-2.0 | document reader image |
+| transformers | 5.27.1 | Apache-2.0 | document reader image |
+| Other Python packages in the reader image (doc-reader/constraints.txt, about 100) | as pinned | **not yet checked one by one**; covered by the full report before M5 | document reader image |
+| Model: Docling layout "heron" | as in doc-reader/models.sha256 | Apache-2.0 | document reader image |
+| Model: TableFormer (docling-models) | as in doc-reader/models.sha256 | CDLA-Permissive-2.0: ship its licence text with the package | document reader image |
+| Model: PP-OCRv6 small detection and recognition, text-direction classifier (via RapidOCR) | as in doc-reader/models.sha256 | Apache-2.0 upstream (PaddleOCR); **confirm** at the source before bundling | document reader image |
+| libgl1, libglib2.0-0 (Debian packages) | trixie | MIT-style, LGPL-2.1+ | document reader image |
 | next | 16.5.3 | MIT | web |
 | react, react-dom | 19.3.1 | MIT | web |
 | geist (font files) | 1.10.0 | OFL-1.1 | web |
@@ -58,4 +68,5 @@ Indirect dependencies are listed in the lock files. A full report is generated b
 - llama.cpp `llama-server` (MIT, confirm at the pinned release)
 - The model file: licence read on the model's own page (SPEC 4.9)
 - Exact Docker Engine and package versions inside the image (written to dist/versions-*.txt by the build)
-- gVisor (Apache-2.0, confirm), Docling, Open CASCADE binding, DBOS Transact
+- gVisor (Apache-2.0, confirm), Open CASCADE binding, DBOS Transact
+- The PP-OCR model files' licence at their source, and the CDLA-Permissive-2.0 text in the package

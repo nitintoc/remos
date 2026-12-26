@@ -35,6 +35,9 @@ class Settings(BaseSettings):
     sandbox_url: str = ""
     sandbox_secret: SecretStr = SecretStr("")
     sandbox_timeout_seconds: float = 10
+    # Document reader (section 10.1). Empty means not installed: documents wait as "not read".
+    reader_url: str = ""
+    reader_secret: SecretStr = SecretStr("")
 
 
 @lru_cache

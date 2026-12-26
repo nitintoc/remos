@@ -1,0 +1,30 @@
+[project]
+name = "remfoundry-doc-reader"
+version = "0.0.1"
+description = "Reads Rem Foundry documents with Docling, offline, one at a time"
+license = "AGPL-3.0-only"
+requires-python = ">=3.12,<3.13"
+# The server is standard library only. Docling and its models are installed in the image
+# (Dockerfile, constraints.txt) and used only by the child process in doc_reader/child.py.
+dependencies = []
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S", "SIM", "N"]
+ignore = ["S101", "S603"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S105", "S106", "S108"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.pyright]
+include = ["doc_reader"]
+exclude = ["doc_reader/child.py"]  # imports Docling, which only exists in the image
+typeCheckingMode = "strict"
+pythonVersion = "3.12"
+pythonPlatform = "Linux"

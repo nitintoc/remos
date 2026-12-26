@@ -129,3 +129,25 @@ def test_only_the_sandbox_runner_has_docker_access() -> None:
     for path in (repo / "backend/app").rglob("*.py"):
         source = path.read_text("utf-8")
         assert "docker.sock" not in source and '"docker"' not in source, path
+
+
+def test_the_document_reader_is_shut_in() -> None:
+    """Decision 0014: the reader gets file bytes from the API only. No volumes (no files, no
+    database), an internal network only, a read-only system and no privileges."""
+    repo = Path(__file__).resolve().parents[2]
+    compose = (repo / "installer/image/rootfs/opt/remfoundry/compose.yaml").read_text("utf-8")
+    services = compose.split("\nservices:\n", 1)[1].split("\nnetworks:\n", 1)[0]
+    blocks = {b.split(":", 1)[0].strip(): b for b in re.split(r"\n(?=  [a-z][a-z-]*:)", services)}
+    reader = blocks["reader"]
+    assert "volumes:" not in reader and "ports:" not in reader
+    assert "networks: [reader]" in reader
+    assert "read_only: true" in reader and "cap_drop: [ALL]" in reader
+    assert "no-new-privileges:true" in reader
+    networks = compose.split("\nnetworks:\n", 1)[1]
+    assert re.search(r"reader:\n    internal: true", networks)
+    others = [
+        name
+        for name, b in blocks.items()
+        if "reader" in b.split("networks:")[-1] and name not in ("reader", "api")
+    ]
+    assert others == [], others  # only the API reaches the reader
