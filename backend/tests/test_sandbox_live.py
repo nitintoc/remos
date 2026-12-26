@@ -91,3 +91,105 @@ def test_a_broken_script_is_named_not_shown(client: TestClient, app_engine: Engi
     r = client.post(f"/api/tools/versions/{tool.id}/try", json={"inputs": inputs})
     assert r.status_code == 422
     assert r.json()["error"] == {"code": "script_error", "field": "ZeroDivisionError"}
+
+
+def _num(name: str, unit: str) -> dict[str, str]:
+    return {
+        "name": name,
+        "label": name.replace("_", " ").capitalize(),
+        "type": "number",
+        "unit": unit,
+    }  # noqa: E501
+
+
+REQUIRED = [  # section 9.4, required tests, plus the price tool from section 9.3
+    (
+        "Stock weight",
+        "def run(length_mm, width_mm, thickness_mm, density):\n"
+        "    return {'weight_kg': round(length_mm * width_mm * thickness_mm / 1000 * density / 1000, 1)}\n",  # noqa: E501
+        [
+            _num("length_mm", "mm"),
+            _num("width_mm", "mm"),
+            _num("thickness_mm", "mm"),
+            _num("density", "g/cm³"),
+        ],  # noqa: E501
+        [_num("weight_kg", "kg")],
+        {"length_mm": "1000", "width_mm": "500", "thickness_mm": "40", "density": "2.81"},
+        {"weight_kg": "56.2"},
+    ),
+    (
+        "Spindle speed",
+        CODE,
+        [_num("cutting_speed", "m/min"), _num("diameter", "mm"), _num("max_rpm", "rpm")],
+        [_num("rpm", "rpm"), {"name": "limited", "label": "Limited", "type": "yes_no"}],
+        {"cutting_speed": "400", "diameter": "10", "max_rpm": "12000"},
+        {"rpm": "12000", "limited": True},
+    ),
+    (
+        "Tool cost per part",
+        "def run(tool_price, tool_life_min, cutting_min):\n"
+        "    return {'cost_per_part': round(tool_price * cutting_min / tool_life_min, 2)}\n",
+        [_num("tool_price", "€"), _num("tool_life_min", "min"), _num("cutting_min", "min")],
+        [_num("cost_per_part", "€")],
+        {"tool_price": "38", "tool_life_min": "60", "cutting_min": "12"},
+        {"cost_per_part": "7.60"},
+    ),
+    (
+        "Price per part",
+        "def run(material, minutes_per_part, machine_rate, setup_hours, setup_rate, quantity,\n"
+        "        outside_services, margin):\n"
+        "    each = (material + minutes_per_part / 60 * machine_rate\n"
+        "            + setup_hours * setup_rate / quantity + outside_services)\n"
+        "    each = each * (1 + margin / 100)\n"
+        "    return {'price_per_part': round(each, 2), 'total': round(each * quantity, 2)}\n",
+        [
+            _num("material", "€"),
+            _num("minutes_per_part", "min"),
+            _num("machine_rate", "€/h"),
+            _num("setup_hours", "h"),
+            _num("setup_rate", "€/h"),
+            _num("quantity", "pcs"),
+            _num("outside_services", "€"),
+            _num("margin", "%"),
+        ],
+        [_num("price_per_part", "€"), _num("total", "€")],
+        {
+            "material": "38.00",
+            "minutes_per_part": "44",
+            "machine_rate": "90.00",
+            "setup_hours": "3",
+            "setup_rate": "75.00",
+            "quantity": "25",
+            "outside_services": "11.00",
+            "margin": "20",
+        },
+        {"price_per_part": "148.80", "total": "3720.00"},
+    ),
+]
+
+
+@pytest.mark.parametrize(("name", "code", "ins", "outs", "inputs", "expected"), REQUIRED)
+def test_required_tools_are_created_tested_and_switched_on(
+    client: TestClient,
+    name: str,
+    code: str,
+    ins: list[dict[str, str]],
+    outs: list[dict[str, str]],
+    inputs: dict[str, str],
+    expected: dict[str, object],
+) -> None:
+    new_shop(client)
+    assert sandbox is not None
+    client.app.state.tools = tools.ToolRunners(builtins={}, scripts=sandbox)  # type: ignore[attr-defined]
+    definition = {"name": name, "description": "Section 9.4 test", "inputs": ins, "outputs": outs}
+    saved = client.post(
+        "/api/tools", json={"definition": definition, "code": code, "origin": "python"}
+    )
+    assert saved.status_code == 201, saved.text
+    v1 = saved.json()
+    r = client.post(
+        f"/api/tools/versions/{v1['id']}/tests", json={"inputs": inputs, "expected": expected}
+    )
+    assert r.status_code == 201, r.text
+    on = client.put(f"/api/tools/{v1['lineage_id']}/active", json={"version": 1})
+    assert on.status_code == 200, on.text

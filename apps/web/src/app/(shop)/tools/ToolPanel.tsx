@@ -209,6 +209,8 @@ export function ToolPanel({ tool, onChanged }: { tool: ToolSummary; onChanged: (
   const [error, setError] = useState("");
   const [different, setDifferent] = useState<string[]>([]);
   const [confirmed, setConfirmed] = useState(false);
+  // Lists are typed as text ("2, 4, 6") and sent as separate values.
+  const [listText, setListText] = useState<Record<string, string>>({});
 
   useEffect(() => {
     api<ToolVersionDetail>(`/tools/versions/${tool.latest_id}`).then(setDetail, (err: unknown) =>
@@ -220,7 +222,9 @@ export function ToolPanel({ tool, onChanged }: { tool: ToolSummary; onChanged: (
     return error ? <p role="alert" className="error" style={{ margin: 0 }}>{error}</p> : <p className="quiet" style={{ margin: 0 }}>{t.common.loading}</p>;
   }
   const def = detail.definition;
-  const ready = def.inputs.every((f) => inputs[f.name] !== undefined && inputs[f.name] !== "");
+  const ready = def.inputs.every((f) => f.type === "yes_no" || (inputs[f.name] !== undefined && inputs[f.name] !== ""));
+  const sent = () => Object.fromEntries(def.inputs.map((f) => [f.name, f.type === "yes_no" ? inputs[f.name] === true : inputs[f.name]]));
+  const splitList = (text: string) => text.split(text.includes(";") ? ";" : ",").map((v) => v.trim()).filter(Boolean);
 
   async function run() {
     setWorking("run");
@@ -228,7 +232,7 @@ export function ToolPanel({ tool, onChanged }: { tool: ToolSummary; onChanged: (
     setDifferent([]);
     setConfirmed(false);
     try {
-      const r = await api<ToolResult>(`/tools/versions/${detail!.id}/try`, { method: "POST", body: { inputs } });
+      const r = await api<ToolResult>(`/tools/versions/${detail!.id}/try`, { method: "POST", body: { inputs: sent() } });
       setResult(r);
       setExpected(Object.fromEntries(def.outputs.map((f) => [f.name, editable(f, r.outputs[f.name])])));
     } catch (err) {
@@ -244,7 +248,7 @@ export function ToolPanel({ tool, onChanged }: { tool: ToolSummary; onChanged: (
     setError("");
     setDifferent([]);
     try {
-      await api(`/tools/versions/${detail!.id}/tests`, { method: "POST", body: { inputs, expected } });
+      await api(`/tools/versions/${detail!.id}/tests`, { method: "POST", body: { inputs: sent(), expected } });
       setConfirmed(true);
       onChanged();
     } catch (err) {
@@ -283,6 +287,32 @@ export function ToolPanel({ tool, onChanged }: { tool: ToolSummary; onChanged: (
               <span style={{ fontSize: 18 }}>{withUnit(f.label, f.unit)}</span>
               <input className="input" inputMode={f.type === "number" ? "decimal" : undefined} value={String(inputs[f.name] ?? "")}
                 onChange={(e) => setInputs((s) => ({ ...s, [f.name]: e.target.value }))} style={{ maxWidth: 220 }} />
+            </label>
+          );
+        }
+        if (f.type === "yes_no") {
+          return (
+            <label key={f.name} className="field">
+              <span style={{ fontSize: 18 }}>{f.label}</span>
+              <select className="input" value={inputs[f.name] === true ? "yes" : "no"} style={{ maxWidth: 220 }}
+                onChange={(e) => setInputs((s) => ({ ...s, [f.name]: e.target.value === "yes" }))}>
+                <option value="yes">{t.tools.yes}</option>
+                <option value="no">{t.tools.no}</option>
+              </select>
+            </label>
+          );
+        }
+        if (f.type === "list") {
+          return (
+            <label key={f.name} className="field">
+              <span style={{ fontSize: 18 }}>{withUnit(f.label, f.unit)}</span>
+              <input className="input" value={listText[f.name] ?? ""} placeholder={t.tools.editor.listHint} style={{ maxWidth: 420 }}
+                onChange={(e) => {
+                  const text = e.target.value;
+                  setListText((s) => ({ ...s, [f.name]: text }));
+                  const items = splitList(text);
+                  setInputs((s) => ({ ...s, [f.name]: items.length ? items : "" }));
+                }} />
             </label>
           );
         }

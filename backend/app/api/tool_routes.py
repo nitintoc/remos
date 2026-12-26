@@ -3,13 +3,15 @@
 Every role may do all of it (product owner, docs/decisions/0010)."""
 
 from dataclasses import replace
+from datetime import UTC, datetime
 from typing import Annotated, Any
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 
-from app import tools
+from app import ai, tools
+from app.api.ai_routes import CLIENT_GONE, cancel_on_disconnect
 from app.api.deps import current_principal
 from app.core.actors import person_actor
 from app.core.db import org_transaction
@@ -34,6 +36,37 @@ class TestIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     inputs: dict[str, Any]
     expected: dict[str, Any]
+
+
+class ScriptToolIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    definition: dict[str, Any]
+    code: str = Field(min_length=1, max_length=20_000)
+    origin: str
+
+
+class EditIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    base_version: int = Field(ge=1)
+    definition: dict[str, Any]
+    code: str = Field(min_length=1, max_length=20_000)
+
+
+class CodeIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    code: str = Field(max_length=20_000)
+
+
+class DraftTryIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    definition: dict[str, Any]
+    code: str = Field(min_length=1, max_length=20_000)
+    inputs: dict[str, Any]
+
+
+class DescribeIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    description: str = Field(max_length=2000)
 
 
 class ActiveIn(BaseModel):
@@ -78,6 +111,93 @@ def list_tools(p: Signed) -> dict[str, list[dict[str, Any]]]:
     return {
         "own": [t for t in items if t["origin"] != "builtin"],
         "builtin": [t for t in items if t["origin"] == "builtin"],
+    }
+
+
+def _saved(tool: tools.ToolVersion) -> dict[str, Any]:
+    return {
+        "id": str(tool.id),
+        "lineage_id": str(tool.lineage_id),
+        "version": tool.version,
+        "origin": tool.origin,
+    }
+
+
+def _problems(found: list[tuple[str, str]]) -> list[dict[str, str]]:
+    return [{"field": f, "code": c} for f, c in found]
+
+
+@router.post("", status_code=201)
+def create_tool(body: ScriptToolIn, p: Signed) -> dict[str, Any]:
+    """A new tool, from a script a person wrote or an AI draft a person checked. Version 1,
+    switched off; it needs a confirmed test before it can be switched on."""
+    with org_transaction(p.org_id, p.user_id) as conn:
+        person = person_actor(conn, p.org_id, p.user_id)
+        tool = tools.create_script_tool(
+            conn, p.org_id, person, body.definition, body.code, body.origin
+        )
+    return _saved(tool)
+
+
+@router.post("/{lineage_id}/versions", status_code=201)
+def edit_tool(lineage_id: UUID, body: EditIn, p: Signed) -> dict[str, Any]:
+    """Editing adds a version. The version that is switched on stays in use until the new one is
+    tested and switched on; past results keep pointing to theirs."""
+    with org_transaction(p.org_id, p.user_id) as conn:
+        person = person_actor(conn, p.org_id, p.user_id)
+        tool = tools.edit_script_tool(
+            conn, person, lineage_id, body.base_version, body.definition, body.code
+        )
+    return _saved(tool)
+
+
+@router.post("/script/read")
+def read_script(body: CodeIn, p: Signed) -> dict[str, Any]:
+    """The inputs and outputs of a script, read by parsing it. Nothing is run or saved."""
+    shape = tools.read_script(body.code)
+    inputs, outputs = tools.suggest(shape)
+    return {"inputs": inputs, "outputs": outputs, "problems": _problems(shape.problems)}
+
+
+@router.post("/draft/try")
+async def try_draft(body: DraftTryIn, request: Request, p: Signed) -> dict[str, Any]:
+    """Runs a tool that is not saved yet, in the sandbox, on example inputs. Nothing is saved."""
+    definition = tools.check_script_tool(body.definition, body.code)
+    with org_transaction(p.org_id, p.user_id) as conn:
+        inputs, sources = tools.prepare_inputs(conn, definition, body.inputs)
+    draft = tools.ToolVersion(
+        id=uuid4(),
+        lineage_id=uuid4(),
+        version=0,
+        origin="python",
+        definition=definition,
+        code=body.code,
+        builtin_key=None,
+        created_at=datetime.now(UTC),
+    )
+    run = _with_sources(await runners(request).run(draft, inputs), sources)
+    return {"outputs": run.outputs, "warnings": run.warnings}
+
+
+@router.post("/draft/ai", response_model=None)
+async def ai_draft(body: DescribeIn, request: Request, p: Signed) -> dict[str, Any] | Response:
+    """AI drafts name, inputs, outputs and script from a description. Not saved: the person
+    checks it on the same page as a script they wrote."""
+    description = body.description.strip()
+    if not description:
+        raise InvalidInput([("description", "required")])
+    with org_transaction(p.org_id, p.user_id) as conn:
+        settings = ai.load(conn)
+    result = await cancel_on_disconnect(
+        request, tools.draft_tool(request.app.state.ai, settings, p.org_id, description)
+    )
+    if result is None:
+        return Response(status_code=CLIENT_GONE)
+    draft, definition = result
+    return {
+        "definition": definition.model_dump(mode="json"),
+        "code": draft.code,
+        "problems": [],
     }
 
 

@@ -5,16 +5,19 @@ from decimal import Decimal
 from typing import Any
 from uuid import UUID, uuid4
 
+from pydantic import ValidationError
 from sqlalchemy import Connection, RowMapping, text
 from sqlalchemy.exc import IntegrityError
 
 from app import assets
 from app.core import versions as switch
 from app.core.actors import create_actor, system_actor
-from app.core.errors import AppError
+from app.core.errors import AppError, InvalidInput
 from app.tools import cad
 from app.tools.contract import ToolDefinition, read_inputs
+from app.tools.drafting import definition_problems
 from app.tools.runner import ToolFile, ToolVersion
+from app.tools.script import compare, read_script
 
 _INSERT = text(
     """
@@ -324,3 +327,54 @@ def ensure_builtins(conn: Connection, org_id: UUID) -> None:
             nested.commit()
         except IntegrityError:
             nested.rollback()  # another request added it a moment ago
+
+
+# --- The shop's own tools (section 9.4) ---------------------------------------------------------
+
+
+def check_script_tool(definition: dict[str, Any], code: str) -> ToolDefinition:
+    """A listed definition and its script, checked: valid, readable and matching. Otherwise the
+    problems are named by field and nothing is saved or run."""
+    try:
+        parsed = ToolDefinition.model_validate(definition)
+    except ValidationError as err:
+        raise InvalidInput(
+            definition_problems(err, "definition"), code="invalid_definition"
+        ) from None
+    shape = read_script(code)
+    if shape.problems:
+        raise InvalidInput(shape.problems, code="script_unreadable")
+    differences = compare(parsed, shape)
+    if differences:
+        raise InvalidInput(differences, code="script_mismatch")
+    return parsed
+
+
+def create_script_tool(
+    conn: Connection,
+    org_id: UUID,
+    actor_id: UUID,
+    definition: dict[str, Any],
+    code: str,
+    origin: str,
+) -> ToolVersion:
+    if origin not in ("python", "ai"):
+        raise InvalidInput([("origin", "not_allowed")])
+    return create_tool(conn, org_id, actor_id, check_script_tool(definition, code), origin, code)
+
+
+def edit_script_tool(
+    conn: Connection,
+    actor_id: UUID,
+    lineage_id: UUID,
+    base_version: int,
+    definition: dict[str, Any],
+    code: str,
+) -> ToolVersion:
+    latest = conn.execute(_LATEST, {"l": lineage_id}).mappings().first()
+    if latest is None:
+        raise AppError("not_found", status=404)
+    if latest["origin"] == "builtin":
+        raise AppError("builtin_not_editable", status=409)
+    parsed = check_script_tool(definition, code)
+    return new_version(conn, actor_id, lineage_id, base_version, parsed, code)

@@ -146,6 +146,7 @@ export type ToolVersionDetail = {
   version: number;
   origin: ToolSummary["origin"];
   definition: { name: string; description: string; inputs: ToolField[]; outputs: ToolField[] };
+  code: string | null;
 };
 export type ToolResult = {
   tool: { lineage_id: string; version: number; name: string };
@@ -155,3 +156,8 @@ export type ToolResult = {
   source_revisions: string[];
   mismatches?: string[];
 };
+
+export type SuggestedField = { name: string; label: string; type: string; unit: string | null };
+export type ScriptRead = { inputs: SuggestedField[]; outputs: SuggestedField[]; problems: FieldError[] };
+export type ToolDraft = { definition: ToolVersionDetail["definition"]; code: string; problems: FieldError[] };
+export type SavedTool = { id: string; lineage_id: string; version: number; origin: string };

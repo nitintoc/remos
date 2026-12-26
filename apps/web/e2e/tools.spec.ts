@@ -52,7 +52,7 @@ test("a new shop has the CAD analyzer, switched off until a test is confirmed", 
   await expect(toggle).not.toBeChecked();
   await expect(toggle).toBeDisabled();
   await expect(builtIn).toContainText("Confirm a test before switching it on.");
-  await expect(page.getByRole("button", { name: "Create tool" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Create tool" })).toBeEnabled();
 });
 
 test("test the analyzer on a block, confirm the result, switch it on", async ({ page }) => {
@@ -72,12 +72,13 @@ test("test the analyzer on a block, confirm the result, switch it on", async ({ 
   // A wrong value is refused and named; nothing is switched on.
   await panel.getByLabel("Bodies (pcs)").fill("2");
   await panel.getByRole("button", { name: "Confirm this result" }).click();
-  await expect(panel.getByRole("alert")).toContainText("Different from the tool's result: Bodies.");
+  // Confirming runs the analyzer again on the server.
+  await expect(panel.getByRole("alert")).toContainText("Different from the tool's result: Bodies.", { timeout: 60_000 });
   await expect(builtIn.getByRole("switch", { name: "CAD analyzer on" })).toBeDisabled();
 
   await panel.getByLabel("Bodies (pcs)").fill("1");
   await panel.getByRole("button", { name: "Confirm this result" }).click();
-  await expect(panel.getByText("Test confirmed.")).toBeVisible();
+  await expect(panel.getByText("Test confirmed.")).toBeVisible({ timeout: 60_000 });
 
   const toggle = builtIn.getByRole("switch", { name: "CAD analyzer on" });
   await expect(toggle).toBeEnabled();

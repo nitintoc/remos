@@ -1,19 +1,23 @@
 "use client";
 
 // Tools (section 11.4): "Made in your shop" and "Built in". Each tool has a switch; it moves only
-// after a person confirmed a test of the newest version (section 9.4). Creating tools arrives in
-// M2 step 5; until then that button is disabled and says so.
+// after a person confirmed a test of the newest version (section 9.4). "Create tool" and "Edit"
+// open in-page states: the choice page, the AI working screen and the editor.
 import { useCallback, useEffect, useState } from "react";
 import { LoadError, Loading } from "@/components/States";
-import { ApiError, api, type ToolList, type ToolSummary } from "@/lib/api";
+import { ApiError, api, type SavedTool, type ToolList, type ToolSummary, type ToolVersionDetail } from "@/lib/api";
 import { errorText, messages } from "@/lib/i18n";
+import { CreateTool } from "./CreateTool";
+import { ToolEditor, rowFrom, type EditorStart } from "./ToolEditor";
 import { ToolPanel } from "./ToolPanel";
 
 type Reload = () => Promise<void>;
 
-function ToolRow({ tool, onChanged }: { tool: ToolSummary; onChanged: Reload }) {
+type RowProps = { tool: ToolSummary; onChanged: Reload; startOpen: boolean; onEdit?: (tool: ToolSummary) => Promise<string> };
+
+function ToolRow({ tool, onChanged, startOpen, onEdit }: RowProps) {
   const t = messages();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(startOpen);
   // While saving, the switch shows where it is going; if saving fails it moves back and says why.
   const [moving, setMoving] = useState<boolean | null>(null);
   const [note, setNote] = useState<{ text: string; bad: boolean } | null>(null);
@@ -47,6 +51,12 @@ function ToolRow({ tool, onChanged }: { tool: ToolSummary; onChanged: Reload }) 
           </div>
         </div>
         <div style={{ display: "flex", gap: 16, alignItems: "center" }}>
+          {onEdit && (
+            <button type="button" className="btn btn-link" aria-label={t.tools.editLabel(tool.name)}
+              onClick={() => void onEdit(tool).then((problem) => problem && setNote({ text: problem, bad: true }))}>
+              {t.tools.edit}
+            </button>
+          )}
           <label style={{ display: "flex", gap: 10, alignItems: "center" }}>
             <input type="checkbox" role="switch" checked={on} aria-describedby={noteId}
               disabled={moving !== null || (!on && !canSwitchOn)} onChange={(e) => void toggle(e.target.checked)}
@@ -66,10 +76,14 @@ function ToolRow({ tool, onChanged }: { tool: ToolSummary; onChanged: Reload }) 
   );
 }
 
-function ToolRows({ items, onChanged }: { items: ToolSummary[]; onChanged: Reload }) {
+function ToolRows({ items, onChanged, openId, onEdit }: {
+  items: ToolSummary[]; onChanged: Reload; openId: string | null; onEdit?: RowProps["onEdit"];
+}) {
   return (
     <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
-      {items.map((tool) => <ToolRow key={tool.lineage_id} tool={tool} onChanged={onChanged} />)}
+      {items.map((tool) => (
+        <ToolRow key={tool.lineage_id} tool={tool} onChanged={onChanged} startOpen={tool.lineage_id === openId} onEdit={onEdit} />
+      ))}
     </ul>
   );
 }
@@ -78,6 +92,8 @@ export default function ToolsPage() {
   const t = messages();
   const [list, setList] = useState<ToolList | null>(null);
   const [error, setError] = useState("");
+  const [view, setView] = useState<"list" | "pick" | EditorStart>("list");
+  const [openId, setOpenId] = useState<string | null>(null);
 
   const load = useCallback(
     () =>
@@ -95,25 +111,55 @@ export default function ToolsPage() {
     void load();
   }
 
+  // Edit loads the newest version; saving it creates the next version, which starts untested.
+  async function edit(tool: ToolSummary): Promise<string> {
+    try {
+      const d = await api<ToolVersionDetail>(`/tools/versions/${tool.latest_id}`);
+      setView({
+        mode: "edit",
+        name: d.definition.name,
+        description: d.definition.description,
+        inputs: d.definition.inputs.map(rowFrom),
+        outputs: d.definition.outputs.map(rowFrom),
+        code: d.code ?? "",
+        lineageId: d.lineage_id,
+        baseVersion: d.version,
+      });
+      window.scrollTo(0, 0);
+      return "";
+    } catch (err) {
+      return errorText(err instanceof ApiError ? err.code : "unknown");
+    }
+  }
+
+  async function saved(tool: SavedTool) {
+    setOpenId(tool.lineage_id);
+    await load();
+    setView("list");
+    window.scrollTo(0, 0);
+  }
+
   if (error) return <LoadError message={error} onRetry={retry} />;
   if (!list) return <Loading />;
+  if (view === "pick") return <CreateTool onStart={setView} onBack={() => setView("list")} />;
+  if (view !== "list") return <ToolEditor key={view.lineageId ?? view.mode} start={view} onSaved={(s) => void saved(s)} onCancel={() => setView("list")} />;
 
   return (
     <div className="appear" style={{ display: "flex", flexDirection: "column", gap: 40, maxWidth: 860 }}>
       <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 16, justifyContent: "space-between" }}>
         <h1>{t.tools.title}</h1>
-        <button type="button" className="btn btn-main" disabled aria-describedby="tools-create-note">{t.tools.create}</button>
+        <button type="button" className="btn btn-main" onClick={() => setView("pick")}>{t.tools.create}</button>
       </div>
-      <p id="tools-create-note" className="quiet" style={{ margin: "-28px 0 0" }}>{t.tools.createLater}</p>
+      <p className="quiet" style={{ margin: "-28px 0 0", maxWidth: 640 }}>{t.tools.intro}</p>
 
       <section aria-labelledby="tools-own" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
         <h2 id="tools-own">{t.tools.own}</h2>
-        {list.own.length ? <ToolRows items={list.own} onChanged={load} /> : <p className="quiet" style={{ margin: 0 }}>{t.tools.ownEmpty}</p>}
+        {list.own.length ? <ToolRows items={list.own} onChanged={load} openId={openId} onEdit={edit} /> : <p className="quiet" style={{ margin: 0 }}>{t.tools.ownEmpty}</p>}
       </section>
 
       <section aria-labelledby="tools-builtin" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
         <h2 id="tools-builtin">{t.tools.builtin}</h2>
-        {list.builtin.length ? <ToolRows items={list.builtin} onChanged={load} /> : <p className="quiet" style={{ margin: 0 }}>{t.tools.builtinEmpty}</p>}
+        {list.builtin.length ? <ToolRows items={list.builtin} onChanged={load} openId={openId} /> : <p className="quiet" style={{ margin: 0 }}>{t.tools.builtinEmpty}</p>}
       </section>
     </div>
   );

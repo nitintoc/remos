@@ -3,11 +3,16 @@
 from app.tools.cad import CAD_ANALYZER
 from app.tools.cad import run_builtin as run_cad_analyzer
 from app.tools.contract import FieldSpec, ToolDefinition, check_outputs, mismatches, read_inputs
+from app.tools.drafting import draft_tool
 from app.tools.runner import ScriptRunner, ToolFile, ToolRun, ToolRunners, ToolVersion
 from app.tools.sandbox import SandboxClient
+from app.tools.script import read_script, suggest
 from app.tools.service import (
     active_version,
+    check_script_tool,
+    create_script_tool,
     create_tool,
+    edit_script_tool,
     ensure_builtins,
     get_version,
     list_tools,
@@ -31,7 +36,13 @@ __all__ = [
     "ToolVersion",
     "active_version",
     "check_outputs",
+    "check_script_tool",
+    "create_script_tool",
     "create_tool",
+    "draft_tool",
+    "edit_script_tool",
+    "read_script",
+    "suggest",
     "ensure_builtins",
     "get_version",
     "list_tools",
