@@ -162,3 +162,8 @@ stopped the start script; the build now refuses such files and a test checks the
 Not tested here: the installer itself on a PC (the owner runs it on the new laptop, with the
 cable unplugged), browser tests against the package (port 3000 was in use by the dev web server;
 the same web code passed them in development), NVIDIA cards, start at boot.
+
+## M2 installer on the new laptop (27 Dec 2026)
+`RemFoundrySetup-0.2.0-m2`, run by the product owner on the new laptop that had 0.1.0-m1b: setup
+stopped with the plain message, the old version was uninstalled with its data, and 0.2.0-m2 was
+installed and answered the test question with the network disconnected. Reported as working.
