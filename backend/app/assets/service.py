@@ -350,3 +350,14 @@ def machines_by_name(conn: Connection) -> dict[str, UUID]:
         )
     ).all()
     return {r.name.strip().lower(): UUID(str(r.lineage_id)) for r in rows if not r.archived}
+
+
+def request_sender(conn: Connection, revision_id: UUID) -> str | None:
+    """The sender of a request asset revision, or None if it is not a request (rule 10)."""
+    row = conn.execute(
+        text("select kind, data from assets where id = :id"), {"id": revision_id}
+    ).first()
+    if row is None or row.kind != "request":
+        return None
+    sender = row.data.get("sender")
+    return sender if isinstance(sender, str) and sender else None

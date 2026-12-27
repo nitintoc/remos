@@ -46,8 +46,29 @@ def test_the_worker_runs_from_the_api_image_and_reaches_only_the_database() -> N
     assert '["python", "-m", "app.workflows.worker"]' in worker
     assert "rem_app:${REM_APP_PASSWORD}" in worker and "MIGRATOR" not in worker
     assert "migrate: { condition: service_completed_successfully }" in worker
-    for line in ("\n    ports:", "\n    volumes:", "\n    networks:"):
-        assert line not in worker, line  # default network only: database, no files, no way in
+    for line in ("\n    ports:", "\n    volumes:"):
+        assert line not in worker, line  # no files, no way in
+    assert "networks: [default, mail]" in worker
+
+
+def test_the_test_mailbox_is_shut_in_and_never_goes_online() -> None:
+    """Decision 0021: only the worker reaches Mailpit; it has no ports, no way out, and never
+    checks for new versions. Emails to the same action are kept once."""
+    package = services(PACKAGE / "compose.yaml")
+    mailpit = package["mailpit"]
+    assert "networks: [mail]" in mailpit and not re.search(r"\n    ports:", mailpit)
+    assert 'MP_DISABLE_VERSION_CHECK: "true"' in mailpit
+    assert 'MP_IGNORE_DUPLICATE_IDS: "true"' in mailpit
+    for option in ("RELAY", "FORWARD", "WEBHOOK", "SPAMASSASSIN", "RSPAMD"):
+        assert option not in mailpit, option  # the options that would contact outside
+    reaching = [name for name, b in package.items() if "mail]" in b and name != "mailpit"]
+    assert reaching == ["worker"], reaching
+    text = (PACKAGE / "compose.yaml").read_text("utf-8")
+    assert re.search(r"\n  mail:\n    internal: true", text)
+    dev = services(REPO / "deploy/dev/compose.yaml")["mailpit"]
+    assert 'MP_DISABLE_VERSION_CHECK: "true"' in dev and "127.0.0.1:1025:1025" in dev
+    build = (REPO / "installer/build-image.sh").read_text("utf-8")
+    assert "axllent/mailpit:v1.35.1" in build and "mailpit.tar" in build
 
 
 def test_setup_stops_when_another_version_is_installed() -> None:

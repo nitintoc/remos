@@ -22,6 +22,7 @@ from app.core.security import (
     token_hash,
     verify_password,
 )
+from app.gate import seed_rules
 
 MAX_MACHINES = 50
 _SPLIT = re.compile(r"[\n,;]+|\s+(?:and|und|&)\s+", re.IGNORECASE)
@@ -101,6 +102,7 @@ def create_shop(data: NewShop) -> SessionStart:
                 {"o": org_id, "u": user_id},
             )
             create_actor(conn, org_id, "system", "Rem Foundry")
+            seed_rules(conn, org_id)  # decision 0002: every role may approve, for now
             owner = person_actor(conn, org_id, user_id)
             for name in machines_from_answer(data.machines):
                 create_asset(conn, org_id, "machine", name, created_by=owner)

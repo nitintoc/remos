@@ -20,7 +20,7 @@ from app.workflows import engine
 log = logging.getLogger(__name__)
 
 # Modules whose import registers workflows with DBOS. The generic runner joins in M3 step 5.
-WORKFLOW_MODULES: tuple[str, ...] = ()
+WORKFLOW_MODULES: tuple[str, ...] = ("app.gate.execution",)
 
 
 def run(extra_modules: Sequence[str] = (), concurrency: int = 4) -> None:

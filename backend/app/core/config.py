@@ -45,6 +45,11 @@ class Settings(BaseSettings):
     # Document reader (section 10.1). Empty means not installed: documents wait as "not read".
     reader_url: str = ""
     reader_secret: SecretStr = SecretStr("")
+    # Test mailbox for M3 (decision 0021): emails go to Mailpit inside this computer, never out.
+    # host:port of its SMTP side; empty means no mailbox, and approved emails fail plainly.
+    test_mailbox_smtp: str = ""
+    test_mailbox_from: str = "angebote@remfoundry.test"
+    test_mailbox_timeout_seconds: float = 20
 
 
 @lru_cache

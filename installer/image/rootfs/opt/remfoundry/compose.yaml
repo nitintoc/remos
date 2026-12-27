@@ -52,10 +52,27 @@ services:
     restart: unless-stopped
     environment:
       REM_APP_DATABASE_URL: postgresql+psycopg://rem_app:${REM_APP_PASSWORD}@postgres:5432/remfoundry
+      REM_TEST_MAILBOX_SMTP: mailpit:1025   # M3: approved emails go to the test mailbox
     stop_grace_period: 30s    # lets a step in progress finish; a cut-off step runs again later
     depends_on:
       migrate: { condition: service_completed_successfully }
-    # no ports, no files: it reaches only the database
+    networks: [default, mail]
+    # no ports, no files: it reaches the database and the test mailbox
+
+  mailpit:                  # test mailbox (M3, decision 0021): emails do not leave this computer
+    image: axllent/mailpit:v1.35.1
+    restart: unless-stopped
+    environment:
+      MP_DISABLE_VERSION_CHECK: "true"   # never asks GitHub for new releases (rule 12)
+      MP_IGNORE_DUPLICATE_IDS: "true"    # a second copy of the same action is dropped (7.5)
+      MP_MAX_MESSAGES: "5000"
+      MP_LABEL: "Test mailbox - emails do not leave this computer"
+    networks: [mail]        # internal: only the worker reaches it; no way out, no ports
+    read_only: true
+    tmpfs:
+      - /tmp:size=256m      # the emails; gone after a restart, as test mail should be
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
 
   sandbox:                  # runs user scripts in throw-away gVisor boxes (spec 9.5)
     image: remfoundry/sandbox-runner:${REM_VERSION:?}
@@ -108,6 +125,8 @@ services:
 
 networks:
   sandbox:
+    internal: true
+  mail:
     internal: true
   reader:
     internal: true

@@ -4,10 +4,12 @@ import Link from "next/link";
 import { useState } from "react";
 import { AiIntro } from "@/components/AiIntro";
 import { useSession } from "@/components/session";
+import { Approvals } from "./Approvals";
 import { messages } from "@/lib/i18n";
 import styles from "./home.module.css";
 
-// Milestone 0 version of Home. Workflows, approvals, decisions and actions arrive in M3.
+// Home before M3 step 6: pending approvals (step 2) above the setup steps. The tabs for
+// decisions, actions and the overview arrive in M3 step 6.
 // Setup steps that are not built yet say so instead of pretending to work.
 const MILESTONE: Record<string, string> = { email: "4", workflow: "3", backup: "5" };
 const OPEN: Record<string, string> = { ai: "/ai", assets: "/assets" };
@@ -39,6 +41,8 @@ export default function Home() {
           </div>
         )}
       </form>
+
+      <Approvals />
 
       <section>
         <h2 style={{ marginBottom: 14 }}>{t.home.setupTitle(me.shop.name)}</h2>

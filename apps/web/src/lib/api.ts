@@ -8,6 +8,7 @@ export class ApiError extends Error {
     public status: number,
     public code: string,
     public fields: FieldError[] = [],
+    public details: Record<string, string> = {},
   ) {
     super(code);
   }
@@ -34,10 +35,12 @@ export async function api<T>(
   if (res.status === 204) return undefined as T;
   const data: unknown = await res.json().catch(() => null);
   if (!res.ok) {
-    const err = (data as { error?: { code?: string; fields?: FieldError[] } } | null)?.error;
+    const err = (data as { error?: { code?: string; fields?: FieldError[] } & Record<string, unknown> } | null)?.error;
     // No error body from a 5xx means the API itself is not answering (the proxy replied).
     const fallback = res.status >= 500 ? "network" : "unknown";
-    throw new ApiError(res.status, err?.code ?? fallback, err?.fields ?? []);
+    const details: Record<string, string> = {};
+    for (const [k, v] of Object.entries(err ?? {})) if (typeof v === "string" && k !== "code") details[k] = v;
+    throw new ApiError(res.status, err?.code ?? fallback, err?.fields ?? [], details);
   }
   return data as T;
 }

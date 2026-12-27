@@ -18,8 +18,13 @@ services:
       interval: 2s
       retries: 30
 
-  mailpit:                       # local test mailbox (M3)
+  mailpit:                       # local test mailbox (M3, decision 0021); its page: 127.0.0.1:8025
     image: axllent/mailpit:v1.35.1
+    environment:
+      MP_DISABLE_VERSION_CHECK: "true"   # never asks GitHub for new releases (rule 12)
+      MP_IGNORE_DUPLICATE_IDS: "true"    # a second copy of the same action is dropped (7.5)
+      MP_MAX_MESSAGES: "5000"
+      MP_LABEL: "Test mailbox - emails do not leave this computer"
     ports:
       - "127.0.0.1:8025:8025"
       - "127.0.0.1:1025:1025"

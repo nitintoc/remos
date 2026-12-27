@@ -20,7 +20,7 @@ dist="$root/dist"
 rm -rf "$work"; mkdir -p "$work/images" "$dist"
 echo "$version" > "$work/VERSION"
 
-third_party=(postgres:18.7-trixie ghcr.io/ggml-org/llama.cpp:server)
+third_party=(postgres:18.7-trixie ghcr.io/ggml-org/llama.cpp:server axllent/mailpit:v1.35.1)
 
 echo "== containers"
 docker build -f installer/containers/api.Dockerfile -t "remfoundry/api:$version" .
@@ -47,6 +47,7 @@ docker save -o "$work/images/sandbox-python.tar" "remfoundry/sandbox-python:$ver
 docker save -o "$work/images/doc-reader.tar" "remfoundry/doc-reader:$version"
 docker save -o "$work/images/postgres.tar" "${third_party[0]}"
 docker save -o "$work/images/local-ai.tar" "${third_party[1]}"
+docker save -o "$work/images/mailpit.tar" "${third_party[2]}"   # test mailbox, M3 only (M4 removes it)
 
 echo "== WSL image"
 docker build -f installer/image/Dockerfile -t "remfoundry/wsl:$version" .

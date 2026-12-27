@@ -32,6 +32,18 @@ def link(
     )
 
 
+def based_on(conn: Connection, from_type: str, from_id: UUID) -> list[tuple[str, UUID]]:
+    """What one entry is based on, as (type, id) pairs."""
+    rows = conn.execute(
+        text(
+            "select to_type, to_id from links where from_type = :t and from_id = :i "
+            "and relation = 'based_on' order by to_type, to_id"
+        ),
+        {"t": from_type, "i": from_id},
+    ).all()
+    return [(r.to_type, UUID(str(r.to_id))) for r in rows]
+
+
 def _changed_roots(conn: Connection) -> list[UUID]:
     """Asset revisions that something is based on and that now have a newer revision."""
     used = conn.execute(

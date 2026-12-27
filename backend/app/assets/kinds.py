@@ -84,6 +84,24 @@ class Document(KindData):
     status: Literal["not_read", "read", "unreadable"] = "not_read"
 
 
+class Request(KindData):
+    """A customer's request (M3). The sender is the address a person entered or the mail
+    connector read from the email's own header: the only address an agent may reply to (rule 10).
+    Never filled from text inside a document."""
+
+    sender: (
+        Annotated[
+            str,
+            Field(
+                max_length=254,
+                pattern=r"^[^@\s<>,;:\"()\[\]\\]+@[^@\s<>,;:\"()\[\]\\]+\.[^@\s<>,;:\"()\[\]\\]+$",
+            ),
+        ]
+        | None
+    ) = None
+    subject: ShortText | None = None
+
+
 MODELS: dict[str, type[KindData]] = {
     "machine": Machine,
     "consumable_tool": ConsumableTool,
@@ -91,8 +109,9 @@ MODELS: dict[str, type[KindData]] = {
     "person": Person,
     "labour_rate": LabourRate,
     "document": Document,
+    "request": Request,
 }
-TABLE_KINDS = list(MODELS)  # the tables on the Assets page
+TABLE_KINDS = [k for k in MODELS if k != "request"]  # the tables on the Assets page
 EDITABLE_KINDS = [k for k in TABLE_KINDS if k != "document"]  # documents come from files
 MAX_NAME = 200
 

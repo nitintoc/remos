@@ -370,6 +370,8 @@ def seed_shop(engine: Engine, label: str) -> dict[str, Row]:
 def fresh_copy(table: str, row: Row) -> Row:
     """A copy of a seeded row that does not collide with unique keys."""
     out = {k: v for k, v in row.items() if not (table == "action_events" and k == "id")}
+    if table == "action_events":
+        out["status"] = "unknown"  # an action is proposed once (migration 0009); this may repeat
     if "id" in out and table != "action_events":
         out["id"] = str(uuid4())
     if table in ("assets", "tools", "agents", "workflows"):

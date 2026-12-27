@@ -11,7 +11,14 @@ from starlette.datastructures import Headers
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from app import ai, assets, tools
-from app.api import ai_routes, asset_routes, auth_routes, record_routes, tool_routes
+from app.api import (
+    ai_routes,
+    asset_routes,
+    auth_routes,
+    gate_routes,
+    record_routes,
+    tool_routes,
+)
 from app.core.config import get_settings
 from app.core.errors import AppError, InvalidInput, pydantic_code
 from app.core.logs import install_log_filters
@@ -97,7 +104,7 @@ def create_app() -> FastAPI:
 
     @app.exception_handler(AppError)
     async def app_error(_: Request, exc: AppError) -> JSONResponse:
-        body: dict[str, object] = {"code": exc.code}
+        body: dict[str, object] = {**exc.details, "code": exc.code}
         if exc.field:
             body["field"] = exc.field
         if isinstance(exc, InvalidInput):
@@ -127,6 +134,7 @@ def create_app() -> FastAPI:
     app.include_router(record_routes.router)
     app.include_router(ai_routes.router)
     app.include_router(tool_routes.router)
+    app.include_router(gate_routes.router)
     return app
 
 

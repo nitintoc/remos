@@ -2,11 +2,18 @@
 
 
 class AppError(Exception):
-    def __init__(self, code: str, status: int = 400, field: str | None = None) -> None:
+    def __init__(
+        self,
+        code: str,
+        status: int = 400,
+        field: str | None = None,
+        details: dict[str, str] | None = None,
+    ) -> None:
         super().__init__(code)
         self.code = code
         self.status = status
         self.field = field
+        self.details = details or {}  # short facts for the screen, such as who answered first
 
 
 class InvalidInput(AppError):

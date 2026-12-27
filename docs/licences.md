@@ -31,6 +31,7 @@ Last checked 2026-12-27 from installed package metadata; the libraries bundled i
 | GCC OpenMP runtime libgomp (bundled) | 8.5.0 | GPL-3.0+ with the GCC Runtime Library Exception 3.1 | backend |
 | FreeType (bundled) | 2.9.1 | FTL or GPL-2.0+ (plus BSD, MIT, zlib parts) | backend |
 | Other libraries bundled in the OCP wheel: OpenEXR/IlmBase 2.2.0, JasPer 2.0.14, jxrlib 1.1, OpenJPEG 2.4.0, libtiff 4.0.9 (rebuilt without the GPL JBIG codec), libpng 1.6.34, libjpeg-turbo 1.5.3, libwebp 1.0.0, Little CMS 2.9, Fontconfig 2.13.1, fmt 6.2.1, bzip2 1.0.6, xz 5.2.4, libuuid 2.32.1; compiled in: RapidJSON, pybind11 3.1.0 | as listed | BSD, MIT, zlib, IJG, JasPer (MIT-style) or public domain, per the wheel's notice; all compatible | backend. The wheel names the source packages (AlmaLinux 8) in CORRESPONDING-SOURCE.txt: for the LGPL and GPL parts above, the package must pass on that source offer with the Open CASCADE notice before M5 |
+| Mailpit (container axllent/mailpit) | v1.35.1 | MIT | test mailbox container, M3 only (decision 0021); removed in M4 |
 | libgl1 (Debian package, needed to import OCP) | trixie | MIT-style (Mesa/libglvnd) | API image |
 | gVisor (runsc, containerd-shim-runsc-v1) | release-20261225.0 | Apache-2.0 | WSL image (sandbox runtime, M2) |
 | docker-cli (Debian package) | 26.1.5+dfsg1 | Apache-2.0 | sandbox runner image |
