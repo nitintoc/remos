@@ -5,6 +5,7 @@
 param(
     [Parameter(Mandatory)][string]$Image,
     [string]$Model = '',
+    [string]$Mmproj = '',
     [Parameter(Mandatory)][string]$DataDir,
     [Parameter(Mandatory)][string]$Out
 )
@@ -58,6 +59,10 @@ try {
     if ($Model -and (Test-Path $Model)) {
         Invoke-Wsl @('-d', $name, '-u', 'root', '--exec', 'mkdir', '-p', '/var/lib/remfoundry/models')
         Copy-Item -LiteralPath $Model -Destination "\\wsl.localhost\$name\var\lib\remfoundry\models\model.gguf" -Force
+    }
+    # The model's image reader, so drawings can be read (M2 step 10).
+    if ($Mmproj -and (Test-Path $Mmproj)) {
+        Copy-Item -LiteralPath $Mmproj -Destination "\\wsl.localhost\$name\var\lib\remfoundry\models\mmproj.gguf" -Force
     }
 
     # 3. Start at boot and keep running: an open session keeps the distribution from idling out.

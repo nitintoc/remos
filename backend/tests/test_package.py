@@ -1,0 +1,71 @@
+"""The installed package is wired as tested (M2 step 10, decisions 0006 and 0019).
+
+Read from the package files, like the boundary checks: the API finds the bundled AI, the AI
+starts with the settings the model comparison used (image reader, context, reasoning off), the
+dev setup matches, and setup stops instead of keeping another installed version.
+"""
+
+import re
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[2]
+PACKAGE = REPO / "installer/image/rootfs/opt/remfoundry"
+AI_FLAGS = ['"--mmproj", "/models/mmproj.gguf"', '"-c", "8192"', '"--reasoning", "off"']
+
+
+def services(path: Path) -> dict[str, str]:
+    text = path.read_text("utf-8")
+    body = text.split("\nservices:\n", 1)[1].split("\nvolumes:\n", 1)[0].split("\nnetworks:\n")[0]
+    return {b.split(":", 1)[0].strip(): b for b in re.split(r"\n(?=  [a-z][a-z-]*:)", body)}
+
+
+def test_the_api_finds_the_bundled_ai_and_it_starts_as_tested() -> None:
+    package = services(PACKAGE / "compose.yaml")
+    assert "REM_LOCAL_AI_URL: http://local-ai:8080" in package["api"]
+    ai = " ".join(package["local-ai"].split())
+    for flag in AI_FLAGS:
+        assert flag in ai, flag
+    assert not re.search(r"\n    ports:", package["local-ai"])  # only the API calls it
+    dev = " ".join(services(REPO / "deploy/dev/compose.yaml")["local-ai"].split())
+    for flag in AI_FLAGS:
+        assert flag in dev, flag  # development runs the AI the way the package does
+
+
+def test_local_ai_starts_only_with_the_model_and_its_image_reader() -> None:
+    start = (PACKAGE / "bin/start.sh").read_text("utf-8")
+    assert '[ -f "$state/models/model.gguf" ] && [ -f "$state/models/mmproj.gguf" ]' in start
+    install = (REPO / "installer/windows/scripts/install-distro.ps1").read_text("utf-8")
+    assert "models\\mmproj.gguf" in install and "models\\model.gguf" in install
+    setup = (REPO / "installer/windows/remfoundry.iss").read_text("utf-8")
+    assert 'DestName: "mmproj.gguf"' in setup and '-Mmproj ""{app}\\mmproj.gguf""' in setup
+
+
+def test_setup_stops_when_another_version_is_installed() -> None:
+    setup = (REPO / "installer/windows/remfoundry.iss").read_text("utf-8")
+    first = setup.index("function InitializeSetup")
+    check = setup.index("check-installed.ps1", first)
+    assert check < setup.index("check-pc.ps1", first)  # before anything else is asked
+    assert "= 2 then" in setup[check : check + 300] and "Result := False" in setup[check:]
+    script = (REPO / "installer/windows/scripts/check-installed.ps1").read_text("utf-8")
+    assert "if ($installed -eq $Version) { Write-Result '' 0 }" in script  # repair is allowed
+    assert script.rstrip().endswith("2")  # any other version: stop
+    assert "delete its data" in script  # says plainly what to do
+
+
+def test_files_that_run_inside_linux_have_linux_line_endings() -> None:
+    """A start script saved with Windows line endings does not run, and the package would not
+    come up (found while building 0.2.0-m2). build-image.sh refuses such files too."""
+    roots = [PACKAGE.parent.parent.parent, REPO / "installer/containers", REPO / "doc-reader"]
+    found = [
+        str(p.relative_to(REPO))
+        for root in roots
+        for p in root.rglob("*")
+        if p.is_file()
+        and (
+            p.suffix in {".sh", ".yaml", ".service", ".conf", ".sql"}
+            or "Dockerfile" in p.name
+            or root == roots[0]
+        )
+        and b"\r" in p.read_bytes()
+    ]
+    assert found == [], found

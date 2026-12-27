@@ -44,10 +44,10 @@ if [ "$(cat "$loaded" 2>/dev/null)" != "$version" ]; then
   echo "$version" > "$loaded"
 fi
 
-# The installer copies the model to $state/models/model.gguf. Without it local AI stays off;
-# everything else still works (spec 4.9).
+# The installer copies the model and its image reader to $state/models (model.gguf and
+# mmproj.gguf). Without them local AI stays off; everything else still works (spec 4.9).
 profiles=()
-if [ -f "$state/models/model.gguf" ]; then
+if [ -f "$state/models/model.gguf" ] && [ -f "$state/models/mmproj.gguf" ]; then
   profiles=(--profile ai)
 else
   echo "No model file: local AI stays off." >&2

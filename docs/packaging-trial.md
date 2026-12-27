@@ -136,4 +136,29 @@ restart of Windows with the package installed.
 - **Laptop with an earlier trial installed:** setup counted it as a repair, kept the old installation
   and reported success, so the old version stayed. Updating an installation is milestone 5. Until then:
   uninstall, answer Yes to deleting the data, restart, install. Proposed fix: setup stops with a plain
-  message when an older version is installed (not built yet).
+  message when an older version is installed (built in M2 step 10, see below).
+
+## M2 package test on the dev laptop (27 Dec 2026)
+Image `0.2.0-m2` (2.4 GB) with Qwen3.5-4B and its image reader (decision 0019); installer
+`RemFoundrySetup-0.2.0-m2` (5.9 GB in four files). The image was imported as `RemFoundry` beside
+the dev setup and the model files copied the way the installer does, with every new connection out
+of WSL blocked (firewall rule on the shared WSL network) before the first start.
+
+| Check | Result |
+|---|---|
+| First start, offline | about 140 s to healthy: postgres, migrate, api, web, sandbox, reader, local AI |
+| Test question (spec M2 "done when", without the internet) | answered by the AI on this computer in 10 s |
+| Script tool in the sandbox (gVisor) | ran, correct result |
+| Document read and type recognised | made-up purchase order read in 40 s, recognised as purchase order |
+| Search inside the document | found |
+| Logs | no file name, search word, shop name, email or test question; no errors |
+| Setup with the same version installed | continues (repair) |
+| Setup with another version installed | stops with the plain message (check-installed.ps1) |
+
+Found and fixed while building: the API had no address for the bundled AI (`REM_LOCAL_AI_URL`), the
+AI started without its image reader, and files edited on Windows got Windows line endings, which
+stopped the start script; the build now refuses such files and a test checks them.
+
+Not tested here: the installer itself on a PC (the owner runs it on the new laptop, with the
+cable unplugged), browser tests against the package (port 3000 was in use by the dev web server;
+the same web code passed them in development), NVIDIA cards, start at boot.

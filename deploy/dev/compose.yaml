@@ -27,7 +27,8 @@ services:
   local-ai:                      # started with: docker compose --profile ai up
     profiles: ["ai"]
     image: ghcr.io/ggml-org/llama.cpp:server
-    command: ["-m", "/models/model.gguf", "--host", "0.0.0.0", "--port", "8080", "--jinja"]
+    command: ["-m", "/models/model.gguf", "--mmproj", "/models/mmproj.gguf", "-c", "8192",
+              "--reasoning", "off", "--host", "0.0.0.0", "--port", "8080", "--jinja"]
     volumes:
       - ../../.models:/models:ro
     ports:

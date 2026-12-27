@@ -3,10 +3,16 @@
 #   bash installer/build-image.sh
 # Steps: build the api, web, sandbox and document reader containers, save all container images, build the WSL image
 # around them, export it as a gzip tar named .wsl, and record versions and digests.
-# UNTESTED: not run yet (no Linux build machine on the dev PC, see docs/packaging-trial.md).
+# Built and tested on the dev laptop inside WSL (docs/packaging-trial.md).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 root=$(pwd)
+
+# Files that run inside Linux must have Linux line endings: a script saved with Windows line
+# endings does not start ("bash\r: No such file"), and the package would not come up.
+crlf=$(grep -rlI $'\r' installer/image/rootfs installer/containers doc-reader/Dockerfile \
+  sandbox-runner/Dockerfile sandbox-runner/image/Dockerfile 2>/dev/null || true)
+if [ -n "$crlf" ]; then echo "Windows line endings in: $crlf" >&2; exit 1; fi
 
 version=${REM_VERSION:-$(git describe --tags --always --dirty 2>/dev/null || date +%Y%m%d%H%M)}
 work="$root/build"

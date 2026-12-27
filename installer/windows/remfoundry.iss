@@ -1,7 +1,8 @@
 ; Rem Foundry trial installer (M0 packaging trial, spec 4.4 and 4.6). Inno Setup 7.1.1.
 ; Build (after installer/build-image.sh):
-;   ISCC.exe /DVersion=<version> /DImage=<path to .wsl> /DWslMsi=<path to WSL .msi> [/DModel=<path to .gguf>] installer\windows\remfoundry.iss
-; UNTESTED: not compiled yet. Unsigned for the trial (decision 0006).
+;   ISCC.exe /DVersion=<version> /DImage=<path to .wsl> /DWslMsi=<path to WSL .msi>
+;     [/DModel=<path to model .gguf> /DMmproj=<path to its image reader .gguf>] installer\windows\remfoundry.iss
+; Unsigned until signing is decided (decision 0006).
 
 #ifndef Version
   #error Pass /DVersion=...
@@ -39,6 +40,7 @@ CloseApplications=no
 [Files]
 ; Helper scripts, extracted to a temporary folder before installing.
 Source: "scripts\check-pc.ps1"; Flags: dontcopy
+Source: "scripts\check-installed.ps1"; Flags: dontcopy
 Source: "scripts\prepare-wsl.ps1"; Flags: dontcopy
 Source: "{#WslMsi}"; DestName: "wsl.msi"; Flags: dontcopy
 Source: "scripts\install-distro.ps1"; DestDir: "{app}"
@@ -46,6 +48,9 @@ Source: "scripts\uninstall.ps1"; DestDir: "{app}"
 Source: "{#Image}"; DestDir: "{app}"; DestName: "remfoundry.wsl"; Flags: nocompression
 #ifdef Model
 Source: "{#Model}"; DestDir: "{app}"; DestName: "model.gguf"; Flags: nocompression
+#endif
+#ifdef Mmproj
+Source: "{#Mmproj}"; DestDir: "{app}"; DestName: "mmproj.gguf"; Flags: nocompression
 #endif
 
 [INI]
@@ -56,7 +61,7 @@ Type: files; Name: "{autodesktop}\Rem Foundry.url"
 
 [Run]
 Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; WorkingDir: "{app}"; \
-  Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\install-distro.ps1"" -Image ""{app}\remfoundry.wsl"" -Model ""{app}\model.gguf"" -DataDir ""{commonappdata}\RemFoundry\wsl"" -Out ""{app}\install-result.txt"""; \
+  Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\install-distro.ps1"" -Image ""{app}\remfoundry.wsl"" -Model ""{app}\model.gguf"" -Mmproj ""{app}\mmproj.gguf"" -DataDir ""{commonappdata}\RemFoundry\wsl"" -Out ""{app}\install-result.txt"""; \
   StatusMsg: "Preparing Rem Foundry and your AI. This can take several minutes..."; Flags: runhidden; \
   AfterInstall: CheckInstallResult
 Filename: "http://localhost:3000/"; Description: "Open Rem Foundry"; Flags: postinstall shellexec nowait skipifsilent
@@ -90,6 +95,14 @@ var
   Code: Integer;
 begin
   RegDeleteValue(HKLM, RunOnceKey, 'RemFoundrySetup');
+  { Another version installed: stop in plain words, never keep it and report success (M2 step 10). }
+  ExtractTemporaryFile('check-installed.ps1');
+  if RunScript(ExpandConstant('{tmp}\check-installed.ps1'), '-Version "{#Version}"', Message) = 2 then
+  begin
+    MsgBox(Message, mbError, MB_OK);
+    Result := False;
+    Exit;
+  end;
   ExtractTemporaryFile('check-pc.ps1');
   Code := RunScript(ExpandConstant('{tmp}\check-pc.ps1'), '', Message);
   if Code = 2 then
