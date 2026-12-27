@@ -12,6 +12,7 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 
 from app import ai, assets, tools
 from app.api import (
+    agent_routes,
     ai_routes,
     asset_routes,
     auth_routes,
@@ -135,6 +136,7 @@ def create_app() -> FastAPI:
     app.include_router(ai_routes.router)
     app.include_router(tool_routes.router)
     app.include_router(gate_routes.router)
+    app.include_router(agent_routes.router)
     return app
 
 

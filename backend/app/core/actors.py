@@ -35,6 +35,20 @@ def person_actor(conn: Connection, org_id: UUID, user_id: UUID) -> UUID:
     return create_actor(conn, org_id, "person", "Person", user_id=user_id)
 
 
+def subject_actor(conn: Connection, type_: str, subject_id: UUID) -> UUID:
+    """The actor of an agent or tool, by its lineage id."""
+    row = conn.execute(
+        text("select id from actors where type = :t and subject_id = :s"),
+        {"t": type_, "s": subject_id},
+    ).one()
+    return UUID(str(row.id))
+
+
+def rename_actor(conn: Connection, actor_id: UUID, label: str) -> None:
+    """An agent or tool keeps its identity when it is renamed; only the label follows."""
+    conn.execute(text("update actors set label = :l where id = :i"), {"l": label, "i": actor_id})
+
+
 def system_actor(conn: Connection) -> UUID:
     """The shop's own system actor, made at signup: it adds what the product brings, such as the
     built-in tools."""

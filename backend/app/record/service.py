@@ -44,6 +44,23 @@ def based_on(conn: Connection, from_type: str, from_id: UUID) -> list[tuple[str,
     return [(r.to_type, UUID(str(r.to_id))) for r in rows]
 
 
+def corrections(conn: Connection, actor_id: UUID, limit: int = 10) -> list[dict[str, Any]]:
+    """The newest decisions in which a person replaced a decision of this actor, with the
+    person's reason (SPEC 8.4). Corrections are made from M6 on; until then there are none."""
+    rows = conn.execute(
+        text(
+            "select d.id, d.title, d.reason, d.choice from decisions d "
+            "join decisions old on old.org_id = d.org_id and old.id = d.replaces_id "
+            "where old.actor_id = :a and is_person_actor(d.actor_id) "
+            "order by d.created_at desc limit :n"
+        ),
+        {"a": actor_id, "n": limit},
+    ).all()
+    return [
+        {"id": str(r.id), "title": r.title, "reason": r.reason, "choice": r.choice} for r in rows
+    ]
+
+
 def _changed_roots(conn: Connection) -> list[UUID]:
     """Asset revisions that something is based on and that now have a newer revision."""
     used = conn.execute(

@@ -39,11 +39,21 @@ export function rowFrom(f: ToolField | SuggestedField): Row {
   return { key: nextKey++, label: f.label, name: f.name, kind, unit: f.unit ?? "" };
 }
 
-function emptyRow(): Row {
+// "Email text" becomes email_text: small letters, digits and _, starting with a letter.
+export function nameFrom(label: string): string {
+  const plain = label.toLowerCase()
+    .replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss")
+    .normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+  const named = /^[a-z]/.test(plain) ? plain : plain ? `n_${plain}` : "";
+  return named.slice(0, 40).replace(/_+$/, "");
+}
+
+export function emptyRow(): Row {
   return { key: nextKey++, label: "", name: "", kind: "number", unit: "" };
 }
 
-function toField(r: Row): Record<string, unknown> {
+export function toField(r: Row): Record<string, unknown> {
   const numeric = r.kind === "number" || r.kind === "list_number";
   const base = { name: r.name.trim(), label: r.label.trim() || r.name.trim(), unit: numeric ? r.unit.trim() || null : null };
   if (r.kind === "list_number") return { ...base, type: "list", items: "number" };
@@ -100,8 +110,9 @@ function problemText(e: FieldError, start: { inputs: Row[]; outputs: Row[] }): s
   }
 }
 
-function RowsEditor({ legend, hint, rows, onChange, addLabel, idPrefix, rowWord }: {
+export function RowsEditor({ legend, hint, rows, onChange, addLabel, idPrefix, rowWord, nameLabel }: {
   legend: string; hint: string; rows: Row[]; onChange: (rows: Row[]) => void; addLabel: string; idPrefix: string; rowWord: string;
+  nameLabel?: string;
 }) {
   const t = messages().tools.editor;
   const set = (key: number, patch: Partial<Row>) => onChange(rows.map((r) => (r.key === key ? { ...r, ...patch } : r)));
@@ -114,8 +125,13 @@ function RowsEditor({ legend, hint, rows, onChange, addLabel, idPrefix, rowWord 
         return (
           <div key={r.key} style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
             <input className="input" aria-label={t.cell(rowWord, i + 1, t.label)} placeholder={t.label} value={r.label}
-              onChange={(e) => set(r.key, { label: e.target.value })} style={{ flex: "3 1 150px", minWidth: 0 }} />
-            <input className="input" aria-label={t.cell(rowWord, i + 1, t.scriptName)} placeholder={t.scriptName} value={r.name}
+              onChange={(e) => {
+                const label = e.target.value;
+                // The name follows the label until someone types a name of their own.
+                const follows = r.name === "" || r.name === nameFrom(r.label);
+                set(r.key, follows ? { label, name: nameFrom(label) } : { label });
+              }} style={{ flex: "3 1 150px", minWidth: 0 }} />
+            <input className="input" aria-label={t.cell(rowWord, i + 1, nameLabel ?? t.scriptName)} placeholder={nameLabel ?? t.scriptName} value={r.name}
               spellCheck={false} autoCapitalize="off" id={`${idPrefix}-${i}`}
               onChange={(e) => set(r.key, { name: e.target.value })}
               style={{ flex: "3 1 150px", minWidth: 0, fontFamily: "ui-monospace, Menlo, Consolas, monospace" }} />

@@ -19,6 +19,12 @@ class Use:
 USES: dict[str, Use] = {
     "ai_test": Use("The test question on this page", "A fixed question, no shop data", Label.SHOP),
     "tool_draft": Use("Writing a tool with AI", "The description you type", Label.SHOP),
+    "agent_run": Use(
+        "Agents",
+        "The agent's job, the shop data you let it see and the values of its step. Text from "
+        "documents only if drawings may leave this computer",
+        Label.CUSTOMER,
+    ),
     "document_type": Use(
         "Recognising document types",
         "Text read from your documents",

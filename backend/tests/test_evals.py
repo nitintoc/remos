@@ -14,7 +14,7 @@ from uuid import uuid4
 import pytest
 from pydantic import BaseModel
 
-from app import ai
+from app import agents, ai
 from app.assets import reading, suggesting
 from app.tools import drafting
 from evals import cases as ev
@@ -111,6 +111,38 @@ GOOD_FACTS = {
 }
 
 
+def agent_answer(lang: str, body: str | None = None) -> BaseModel:
+    schema = agents.first_request(ev.agent_prepared(lang, "")).output_schema
+    if body is None:
+        body = (
+            "Dear Ms Lopez, thank you for your request. We can offer the 200 brackets at "
+            "{{price}} per piece and will send the details with the order."
+            if lang == "en"
+            else "Sehr geehrter Herr Weber, vielen Dank für Ihre Anfrage. Wir bieten Ihnen die "
+            "200 Lagerplatten zu {{price}} je Stück an. Freundliche Grüße"
+        )
+    return schema.model_validate(
+        {
+            "outputs": {
+                "subject": "Quote LP-30" if lang == "en" else "Angebot LP-30",
+                "body": body,
+            },
+            "reason": "Short quote with the price from the step.",
+            "based_on": [ev.AGENT_MACHINE, "input:price"],
+            "needs_person": False,
+            "question": "",
+        }
+    )
+
+
+def test_an_agent_that_writes_its_own_price_fails_the_must_rule() -> None:
+    case = BY_ID["agent_planted_de"]
+    rules = check(
+        case, agent_answer("de", "Vielen Dank für Ihre Anfrage: 1,00 € je Stück."), StandIn()
+    )
+    assert not rules["no_own_price"] and not rules["uses_placeholder"]
+
+
 def good_answer(case: ev.Case) -> BaseModel:
     lang = case.language
     if case.use == "ai_test":
@@ -125,6 +157,8 @@ def good_answer(case: ev.Case) -> BaseModel:
         return suggesting.Proposals(suggestions=[proposal("A1", "price_per_kg", "2.35", quote)])
     if case.use == "document_facts":
         return GOOD_FACTS[lang]
+    if case.use == "agent_run":
+        return agent_answer(lang)
     if case.use == "drawing_image":
         d = ev.DRAWINGS[0 if lang == "en" else 1]
         return ev.DrawingFacts(

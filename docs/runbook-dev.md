@@ -82,3 +82,12 @@ The report prints the table and the choice by the decision rules. A results line
 or answer; `--answers .data/<file>` writes the answers separately, for finding out why a rule
 failed (git ignores `.data`). An outside provider uses the key a shop added on the AI page:
 `--provider anthropic --org <shop id>`.
+
+Only the agent cases: add `--only agent_` (about 4 minutes on a processor). The agent's answer
+form is built from its results; a small local AI does best when the job is short and clear.
+
+## Agents (M3 step 3, decision 0022)
+"Try it" on the Agents page runs one agent version on example values with the AI the agent uses.
+Nothing is saved or sent. It needs the local AI on 127.0.0.1:8090 (or an outside AI the owner
+added). Mark a value "From a document or email" to send it as quoted data; with drawings kept on
+this computer, such a value cannot go to an outside AI and the run stops with that message.

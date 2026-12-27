@@ -166,3 +166,44 @@ export type SuggestedField = { name: string; label: string; type: string; unit: 
 export type ScriptRead = { inputs: SuggestedField[]; outputs: SuggestedField[]; problems: FieldError[] };
 export type ToolDraft = { definition: ToolVersionDetail["definition"]; code: string; problems: FieldError[] };
 export type SavedTool = { id: string; lineage_id: string; version: number; origin: string };
+
+export type AgentAsk = "always" | "unsure" | "never";
+export type AgentDefinition = {
+  name: string;
+  job: string;
+  tools: string[];
+  asset_kinds: string[];
+  outputs: ToolField[];
+  ask: AgentAsk;
+  provider: string | null;
+};
+export type AgentSummary = {
+  lineage_id: string;
+  latest_id: string;
+  latest_version: number;
+  active_version: number | null;
+  name: string;
+  job: string;
+  provider: string | null;
+  status: "on" | "off" | "changed";
+};
+export type AgentOptions = {
+  tools: { lineage_id: string; name: string; status: ToolSummary["status"] }[];
+  asset_kinds: string[];
+  providers: string[];
+  default_provider: string;
+};
+export type AgentVersionDetail = { id: string; lineage_id: string; version: number; definition: AgentDefinition; created_at: string };
+export type SavedAgent = { id: string; lineage_id: string; version: number };
+export type AgentTryInput = { name: string; value: string | number | boolean; unit: string | null; from_document: boolean };
+export type AgentResult = {
+  outputs: Record<string, unknown> | null;
+  reason: string;
+  based_on: string[];
+  question: string;
+  problems: string[];
+  asks_person: boolean;
+  tool_calls: { key: string; tool: string; version: number; inputs: Record<string, unknown>; outputs: Record<string, unknown> | null; error: string | null }[];
+  provider: string;
+  model: string;
+};

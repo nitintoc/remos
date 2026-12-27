@@ -159,6 +159,25 @@ def test_owner_sees_wages_others_do_not(client: TestClient, app_engine: Engine) 
         assert r.status_code == 403, role
 
 
+_IDS_AND_TIMES = re.compile(
+    r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+    r"|\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:[+-]\d{2}:\d{2}|Z)?",
+    re.IGNORECASE,
+)
+
+
+def _without_ids_and_times(body: str) -> str:
+    return _IDS_AND_TIMES.sub("", body)
+
+
+def test_ids_and_times_are_the_only_things_left_out_of_the_scan() -> None:
+    kept = _without_ids_and_times(
+        '{"id": "8713aaaa-0000-4000-8000-000000000000", "at": "2026-01-01T10:00:00.871300+00:00",'
+        ' "wage": "8713"}'
+    )
+    assert kept.count("8713") == 1 and '"wage": "8713"' in kept
+
+
 def test_no_endpoint_gives_wages_to_a_member(client: TestClient, app_engine: Engine) -> None:
     person = _shop_with_a_wage(client)
     member = as_person(client, add_person(app_engine, org_id(client), "member"))
@@ -184,7 +203,10 @@ def test_no_endpoint_gives_wages_to_a_member(client: TestClient, app_engine: Eng
             r = member.request(method.upper(), fill(path.replace("{entry_type}", "asset")), json={})
             called.add(path)
             body = r.content.decode("utf-8", "replace")
-            assert MARKER not in body and "8713" not in body, f"{method} {path}"
+            assert MARKER not in body, f"{method} {path}"
+            # The wage without its point, with ids and times taken out: random digits in those
+            # (a uuid, the microseconds of a timestamp) could otherwise contain "8713" by chance.
+            assert "8713" not in _without_ids_and_times(body), f"{method} {path}"
     assert len(called) >= 10  # the scan really covered the API
     must = {"/api/wages", "/api/assets", "/api/files/{file_id}", "/api/record/out-of-date"}
     assert must <= called
