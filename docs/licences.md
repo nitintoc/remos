@@ -2,7 +2,7 @@
 
 Rem Foundry is AGPL-3.0 (docs/decisions/0003). Every dependency must be compatible.
 Versions are pinned in `backend/uv.lock` and `apps/web/package-lock.json`.
-Last checked 2026-12-26 from installed package metadata; Open CASCADE and FreeImage from their published licence pages.
+Last checked 2026-12-27 from installed package metadata; the libraries bundled in the CAD wheel from its THIRD-PARTY-NOTICES.txt (shipped in the wheel since 8.0.1.2.0).
 
 ## Shipped with the product
 
@@ -23,11 +23,14 @@ Last checked 2026-12-26 from installed package metadata; Open CASCADE and FreeIm
 | python-dateutil | 4.0.0 | BSD-3-Clause | backend (needed by dbos) |
 | pyyaml | 6.0.5 | MIT | backend (needed by dbos) |
 | tzdata | 2026.6 | Apache-2.0 | backend, on Windows only (needed by python-dateutil and psycopg); not in the Linux image |
-| cadquery-ocp-novtk (Python binding "OCP") | 8.0.1.1.0 | Apache-2.0 | backend (CAD analyzer, M2) |
-| cadquery-ocp-proxy | 8.0.1.1.0 | Apache-2.0 | backend (version marker for the above) |
+| cadquery-ocp-novtk (Python binding "OCP") | 8.0.1.2.0 | Apache-2.0 | backend (CAD analyzer, M2). 8.0.1.0.0 and 8.0.1.1.0 were withdrawn upstream for missing licence texts; 8.0.1.2.0 ships them all |
+| cadquery-ocp-proxy | 8.0.1.2.0 | Apache-2.0 | backend (version marker for the above) |
 | Open CASCADE Technology (bundled in the wheel above, 51 libTK* libraries) | 8.0.1 | LGPL-2.1-only WITH OCCT-exception-1.0 | backend. The exception asks for a prominent notice that the product uses Open CASCADE: add it to the About text and the support file before M5 |
-| FreeImage (bundled in the wheel above) | 3.x | GPL-2.0 or GPL-3.0 or FreeImage Public License 1.0 (we take GPL-3.0, which AGPL-3.0 section 13 allows) | backend. The reader never loads images; FreeImage 3.18 is no longer maintained upstream |
-| Other libraries bundled in the OCP wheel: OpenEXR/IlmBase 2.2, libraw, jasper, jxrlib, openjpeg, libtiff, libpng, libjpeg, libwebp, lcms2, freetype, fontconfig, fmt, bzip2, xz, libuuid, libgomp | as bundled | **not yet checked one by one**; to be covered by the full report before M5 | backend |
+| FreeImage (bundled in the wheel above) | 3.17.0 | GPL-2.0 or GPL-3.0 or FreeImage Public License 1.0 (we take GPL-3.0, which AGPL-3.0 section 13 allows) | backend. The reader never loads images; FreeImage 3.18 is no longer maintained upstream |
+| LibRaw (bundled in the wheel above) | 0.19.5 | BSD-3-Clause and (CDDL-1.0 or LGPL-2.1-only); we take LGPL-2.1 | backend |
+| GCC OpenMP runtime libgomp (bundled) | 8.5.0 | GPL-3.0+ with the GCC Runtime Library Exception 3.1 | backend |
+| FreeType (bundled) | 2.9.1 | FTL or GPL-2.0+ (plus BSD, MIT, zlib parts) | backend |
+| Other libraries bundled in the OCP wheel: OpenEXR/IlmBase 2.2.0, JasPer 2.0.14, jxrlib 1.1, OpenJPEG 2.4.0, libtiff 4.0.9 (rebuilt without the GPL JBIG codec), libpng 1.6.34, libjpeg-turbo 1.5.3, libwebp 1.0.0, Little CMS 2.9, Fontconfig 2.13.1, fmt 6.2.1, bzip2 1.0.6, xz 5.2.4, libuuid 2.32.1; compiled in: RapidJSON, pybind11 3.1.0 | as listed | BSD, MIT, zlib, IJG, JasPer (MIT-style) or public domain, per the wheel's notice; all compatible | backend. The wheel names the source packages (AlmaLinux 8) in CORRESPONDING-SOURCE.txt: for the LGPL and GPL parts above, the package must pass on that source offer with the Open CASCADE notice before M5 |
 | libgl1 (Debian package, needed to import OCP) | trixie | MIT-style (Mesa/libglvnd) | API image |
 | gVisor (runsc, containerd-shim-runsc-v1) | release-20261225.0 | Apache-2.0 | WSL image (sandbox runtime, M2) |
 | docker-cli (Debian package) | 26.1.5+dfsg1 | Apache-2.0 | sandbox runner image |
