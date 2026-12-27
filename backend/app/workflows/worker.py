@@ -15,17 +15,18 @@ from types import FrameType
 
 from dbos import DBOS
 
-from app.workflows import engine
+from app.workflows import engine, runner
 
 log = logging.getLogger(__name__)
 
-# Modules whose import registers workflows with DBOS. The generic runner joins in M3 step 5.
-WORKFLOW_MODULES: tuple[str, ...] = ("app.gate.execution",)
+# Modules whose import registers workflows with DBOS.
+WORKFLOW_MODULES: tuple[str, ...] = ("app.gate.execution", "app.workflows.runner")
 
 
 def run(extra_modules: Sequence[str] = (), concurrency: int = 4) -> None:
     for name in (*WORKFLOW_MODULES, *extra_modules):
         importlib.import_module(name)
+    runner.ENV = runner.configured_env()  # the AI and tools the runs use
     DBOS(config=engine.config())
     DBOS.launch()
     DBOS.register_queue(engine.QUEUE, worker_concurrency=concurrency)

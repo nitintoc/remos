@@ -95,4 +95,11 @@ this computer, such a value cannot go to an outside AI and the run stops with th
 ## Workflows (M3 step 4, decision 0023)
 Workflows are built on the Workflows page; every change is checked by the server
 (`POST /api/workflows/check`). A saved version is off; switching on needs every tool and agent
-it uses to be on. Running and testing a workflow come with step 5.
+it uses to be on.
+
+## Runs (M3 step 5, decision 0024)
+Runs are done by the worker (`deploy/dev/worker-wsl.sh`); restart it after changing backend code,
+like the API. "Start with a request" on a workflow that is on starts a live run; "Test on an
+example" in the builder starts a test run of the saved version, which sends nothing. Questions
+appear on Home and on the run's page. A run that seems stuck: check the worker's output, then
+`select status, error_code from runs order by created_at desc limit 5;` as the app role.

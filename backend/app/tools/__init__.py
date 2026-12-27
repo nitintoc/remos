@@ -2,6 +2,7 @@
 
 from app.tools.cad import CAD_ANALYZER
 from app.tools.cad import run_builtin as run_cad_analyzer
+from app.tools.configured import configured_runners
 from app.tools.contract import (
     ASSET_RESULT_KINDS,
     FieldSpec,
@@ -9,6 +10,7 @@ from app.tools.contract import (
     check_outputs,
     mismatches,
     read_inputs,
+    to_decimal,
     value_problem,
 )
 from app.tools.drafting import draft_tool
@@ -33,6 +35,8 @@ from app.tools.service import (
 )
 
 __all__ = [
+    "configured_runners",
+    "to_decimal",
     "ASSET_RESULT_KINDS",
     "value_problem",
     "CAD_ANALYZER",

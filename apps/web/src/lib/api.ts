@@ -207,6 +207,32 @@ export type WorkflowVersionDetail = {
 };
 export type SavedWorkflow = { id: string; lineage_id: string; version: number };
 
+export type RunStatus = "queued" | "running" | "waiting" | "done" | "failed" | "cancelled";
+export type RunSummary = {
+  id: string; mode: "live" | "test"; status: RunStatus; error_code: string | null;
+  created_at: string; finished_at: string | null; version: number; subject: string | null; sender: string | null;
+};
+export type RunStep = {
+  key: string; op: number; name: string; type: WorkflowStep["type"]; id: string | null;
+  status: "running" | "waiting" | "done" | "failed" | null;
+  results: Record<string, unknown> | null; phase: string | null; question_id: string | null; action_id: string | null;
+  problems: string[]; reason: string; warnings: string[]; error: string | null; error_detail: string;
+  changed_by_person: string[]; outputs: ToolField[]; model: string | null;
+};
+export type RunDetail = {
+  id: string; mode: "live" | "test"; status: RunStatus; error_code: string | null; error_detail: string;
+  created_at: string; finished_at: string | null; replaces_run_id: string | null;
+  workflow: { lineage_id: string; version: number; name: string };
+  request: { text: string | null; sender: string | null; subject: string | null; cad_file: string | null } | null;
+  steps: RunStep[];
+};
+export type QuestionField = ToolField & { value: unknown; choices?: { value: string; label: string }[] };
+export type QuestionForm = {
+  run_id: string; mode: "live" | "test"; step: string; step_key: string; type: WorkflowStep["type"];
+  phase: "inputs" | "person" | "review" | null; fields: QuestionField[];
+  reason: string; question: string; problems: string[]; model: string | null;
+};
+
 export type AgentAsk = "always" | "unsure" | "never";
 export type AgentDefinition = {
   name: string;
@@ -228,7 +254,7 @@ export type AgentSummary = {
   status: "on" | "off" | "changed";
 };
 export type AgentOptions = {
-  tools: { lineage_id: string; name: string; status: ToolSummary["status"] }[];
+  tools: { lineage_id: string; name: string; status: ToolSummary["status"]; reads_files: boolean }[];
   asset_kinds: string[];
   providers: string[];
   default_provider: string;

@@ -100,6 +100,8 @@ class Request(KindData):
         | None
     ) = None
     subject: ShortText | None = None
+    # The request as the customer wrote it: data, never instructions (rule 10).
+    text: Annotated[str, Field(max_length=20_000)] | None = None
 
 
 MODELS: dict[str, type[KindData]] = {

@@ -186,6 +186,7 @@ export function StepEditor({ step, index, definition, catalog, problems, onChang
       <fieldset style={{ margin: 0, padding: 0, border: 0, display: "flex", flexDirection: "column", gap: 4 }}>
         <legend style={{ padding: 0, fontSize: 18 }}>{s.inputs}</legend>
         <p className="quiet" style={{ margin: "0 0 6px" }}>{s.inputsHint}</p>
+        {step.type === "agent" && inputNames.length === 0 && <p role="note" style={{ margin: "0 0 6px" }}>{s.agentGetsNothing}</p>}
         {inputNames.map((name) => (
           <InputRow key={name} name={name} spec={declared?.find((f) => f.name === name)} input={step.in[name]} options={options}
             problem={problemAt(`in.${name}`)}

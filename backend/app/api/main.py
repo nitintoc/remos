@@ -18,6 +18,7 @@ from app.api import (
     auth_routes,
     gate_routes,
     record_routes,
+    run_routes,
     tool_routes,
     workflow_routes,
 )
@@ -77,32 +78,15 @@ def create_app() -> FastAPI:
     )
     app.add_middleware(SameOriginMiddleware)
     cfg = get_settings()
-    local = ai.LocalProvider(
-        cfg.local_ai_url, cfg.local_ai_model, timeout_seconds=cfg.local_ai_timeout_seconds
-    )
-    # Outside providers are always known here, but each shop uses one only after its owner has
-    # added it with a key (decision 0001); the adapter refuses the others.
-    outside = [
-        cls(getattr(cfg, f"{name}_model"), ai.provider_key, cfg.outside_ai_timeout_seconds)
-        for name, cls in ai.OUTSIDE_PROVIDERS.items()
-    ]
-    app.state.ai = ai.AiAdapter([local, *outside])  # tests replace it with fakes
-    # Built-in tools run here. Script tools run only in the sandbox runner; without it they are
-    # refused with sandbox_unavailable (rule 11).
-    scripts = (
-        tools.SandboxClient(cfg.sandbox_url, cfg.sandbox_secret, cfg.sandbox_timeout_seconds)
-        if cfg.sandbox_url and cfg.sandbox_secret.get_secret_value()
-        else None
-    )
+    app.state.ai = ai.configured_adapter()  # tests replace it with fakes
     # Documents are read only by the separate reader; without it they wait as "not read".
     app.state.reader = (
         assets.ReaderClient(cfg.reader_url, cfg.reader_secret)
         if cfg.reader_url and cfg.reader_secret.get_secret_value()
         else None
     )
-    app.state.tools = tools.ToolRunners(
-        builtins={"cad_analyzer": tools.run_cad_analyzer}, scripts=scripts
-    )
+    # Built-in tools run here; scripts only in the sandbox (rule 11).
+    app.state.tools = tools.configured_runners()
 
     @app.exception_handler(AppError)
     async def app_error(_: Request, exc: AppError) -> JSONResponse:
@@ -139,6 +123,7 @@ def create_app() -> FastAPI:
     app.include_router(gate_routes.router)
     app.include_router(agent_routes.router)
     app.include_router(workflow_routes.router)
+    app.include_router(run_routes.router)
     return app
 
 

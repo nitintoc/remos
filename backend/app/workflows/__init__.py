@@ -16,6 +16,17 @@ from app.workflows.definition import (
     parse,
 )
 from app.workflows.engine import queue_work
+from app.workflows.runner import run_here
+from app.workflows.runs import (
+    RunEnv,
+    check_answer,
+    continue_run,
+    get_run,
+    list_runs,
+    question_form,
+    start_again,
+    start_run,
+)
 from app.workflows.service import (
     WorkflowVersion,
     active_version,
@@ -44,6 +55,15 @@ __all__ = [
     "check",
     "parse",
     "queue_work",
+    "RunEnv",
+    "check_answer",
+    "continue_run",
+    "get_run",
+    "list_runs",
+    "question_form",
+    "run_here",
+    "start_again",
+    "start_run",
     "WorkflowVersion",
     "active_version",
     "catalog",

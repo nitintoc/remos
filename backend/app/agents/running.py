@@ -285,12 +285,18 @@ def first_request(p: Prepared) -> ai.AiRequest:
     return _request(p, system_text(p), list(_Run(p).parts), schema)
 
 
-def _decide(ask: str, problems: list[str]) -> bool:
+def asks_person(ask: str, problems: list[str]) -> bool:
+    """SPEC 7.3: "always" asks; "unsure" asks when anything is wrong; "never" asks only when
+    nothing usable is left or a price did not come from a tool or a person (MUST_ASK)."""
     return ask == "always" or bool(MUST_ASK & set(problems)) or (ask == "unsure" and bool(problems))
 
 
 async def run(
-    p: Prepared, adapter: ai.AiAdapter, settings: ai.AiSettings, runners: tools.ToolRunners
+    p: Prepared,
+    adapter: ai.AiAdapter,
+    settings: ai.AiSettings,
+    runners: tools.ToolRunners,
+    ask: str | None = None,
 ) -> AgentResult:
     """Raises AiError when the AI may not or cannot be used (for example drawings that must stay
     inside); every other problem is in the result, and asks a person."""
@@ -343,5 +349,5 @@ async def run(
     if p.context.similar_jobs_found is False:
         r.problems.append("no_similar_job")
     out.problems = list(dict.fromkeys(r.problems))
-    out.asks_person = _decide(d.ask, out.problems)
+    out.asks_person = asks_person(ask or d.ask, out.problems)  # a workflow step's own ask wins
     return out

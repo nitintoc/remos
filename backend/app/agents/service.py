@@ -204,7 +204,13 @@ def options(conn: Connection) -> dict[str, Any]:
     settings = ai.load(conn)
     return {
         "tools": [
-            {"lineage_id": t["lineage_id"], "name": t["name"], "status": t["status"]}
+            {
+                "lineage_id": t["lineage_id"],
+                "name": t["name"],
+                "status": t["status"],
+                # never offered to an agent (see _offers): a workflow step runs it instead
+                "reads_files": _reads_files(tools.get_version(conn, UUID(t["latest_id"]))),
+            }
             for t in tools.list_tools(conn)
         ],
         "asset_kinds": list(ASSET_KINDS),
@@ -213,13 +219,17 @@ def options(conn: Connection) -> dict[str, Any]:
     }
 
 
+def _reads_files(tool: tools.ToolVersion) -> bool:
+    return any(f.type in ("cad_file", "drawing") for f in tool.definition.inputs)
+
+
 def _offers(conn: Connection, d: AgentDefinition) -> tuple[ToolOffer, ...]:
     """The agent's tools that are switched on, by short keys. Tools that take files cannot be
     called by an agent in this release: the agent never handles file ids."""
     offers: list[ToolOffer] = []
     for lineage in d.tools:
         tool = tools.active_version(conn, lineage)
-        if tool is None or any(f.type in ("cad_file", "drawing") for f in tool.definition.inputs):
+        if tool is None or _reads_files(tool):
             continue
         offers.append(ToolOffer(key=f"tool_{len(offers) + 1}", tool=tool))
     return tuple(offers)
@@ -232,10 +242,14 @@ def prepare(
     instruction: str,
     inputs: list[Input],
     similar_jobs: bool = False,
+    asset_kinds: tuple[str, ...] | None = None,
 ) -> Prepared:
     """Everything one run may see, loaded in the shop's transaction. The run itself then needs no
     database connection (running.py)."""
     agent = get_version(conn, agent_id)
+    # A workflow step may show fewer of the agent's asset lists, never others (SPEC 6.1).
+    allowed = tuple(agent.definition.asset_kinds)
+    kinds = allowed if asset_kinds is None else tuple(k for k in asset_kinds if k in allowed)
     names = [i.name for i in inputs]
     if len(set(names)) != len(names):
         raise InvalidInput([("inputs", "duplicate_name")])
@@ -244,6 +258,6 @@ def prepare(
         agent=agent,
         instruction=instruction,
         inputs=tuple(inputs),
-        context=context.load(conn, agent.definition.asset_kinds, agent.actor_id, similar_jobs),
+        context=context.load(conn, kinds, agent.actor_id, similar_jobs),
         offers=_offers(conn, agent.definition),
     )

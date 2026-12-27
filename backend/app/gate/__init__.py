@@ -10,10 +10,13 @@ from app.gate.service import (
     action,
     answer,
     approval,
+    ask_question,
     pending,
     propose,
+    question_answer,
     seed_rules,
     send_again,
+    step_action,
 )
 
 __all__ = [
@@ -27,6 +30,7 @@ __all__ = [
     "amount",
     "answer",
     "approval",
+    "ask_question",
     "begin",
     "carry_out",
     "check_payload",
@@ -34,7 +38,9 @@ __all__ = [
     "decide",
     "pending",
     "propose",
+    "question_answer",
     "seed_rules",
     "send_again",
+    "step_action",
     "within_limit",
 ]

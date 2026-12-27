@@ -7,6 +7,7 @@ from app.agents.running import (
     Input,
     Prepared,
     ToolOffer,
+    asks_person,
     first_request,
     run,
 )
@@ -35,6 +36,7 @@ __all__ = [
     "Value",
     "active_version",
     "answer_model",
+    "asks_person",
     "check_definition",
     "create_agent",
     "fill",

@@ -310,6 +310,7 @@ def _present(conn: Connection, a: Row[Any]) -> dict[str, Any]:
         "why": a.why,
         "facts": list(a.facts),
         "created_at": a.created_at.isoformat(),
+        "run_step_id": str(a.run_step_id) if a.run_step_id else None,
         "answered": a.answer is not None,
         "action": action,
     }
@@ -367,6 +368,10 @@ def answer(
     new_content = None
     if a.purpose == "approve_action" and answer == "change":
         new_content = check_payload(a.kind, changes)  # refused before anything is saved
+    step = UUID(str(a.run_step_id)) if a.run_step_id else None
+    if a.purpose == "question" and step is not None:
+        # The run checks the values against the step's formats, before anything is saved.
+        changes = workflows.check_answer(conn, step, approval_id, answer, changes)
     person = person_actor(conn, org_id, principal.user_id)
     first = conn.execute(
         text(
@@ -391,15 +396,19 @@ def answer(
     if a.purpose == "check_action" and action_id:
         status = "succeeded" if answer == "approve" else "failed"
         _event(conn, org_id, action_id, status, person, reason or "confirmed_by_person")
+        _continue_run(conn, org_id, action_id, approval_id)
         return Answered(status)
     if a.purpose != "approve_action" or action_id is None:
-        return Answered(answer)  # a step's question: the runner reads the answer (M3 step 5)
+        if step is not None:  # the run reads the answer from these tables, not from the signal
+            workflows.continue_run(conn, org_id, step, str(approval_id))
+        return Answered(answer)
     if answer == "approve":
         _event(conn, org_id, action_id, "approved", person, reason)
-        _carry_out_later_or_now(conn, org_id, action_id, a.is_external)
+        _carry_out_later_or_now(conn, org_id, action_id, a.is_external, str(approval_id))
         return Answered("approved")
     if answer == "reject":
         _event(conn, org_id, action_id, "rejected", person, reason)
+        _continue_run(conn, org_id, action_id, approval_id)  # the run stops and shows why
         return Answered("rejected")
     _event(conn, org_id, action_id, "rejected", person, "changed")
     assert new_content is not None
@@ -433,7 +442,9 @@ def answer(
                 },
             )
             _event(conn, org_id, replacement.action_id, "approved", person, "changed_by_person")
-            _carry_out_later_or_now(conn, org_id, replacement.action_id, new.is_external)
+            _carry_out_later_or_now(
+                conn, org_id, replacement.action_id, new.is_external, str(approval_id)
+            )
     return Answered("changed", replacement.action_id)
 
 
@@ -461,10 +472,28 @@ def _already_answered(conn: Connection, approval_id: UUID) -> None:
     )
 
 
+def _run_step(conn: Connection, action_id: UUID) -> UUID | None:
+    step = conn.execute(
+        text("select run_step_id from actions where id = :a"), {"a": action_id}
+    ).scalar()
+    return UUID(str(step)) if step else None
+
+
+def _continue_run(conn: Connection, org_id: UUID, action_id: UUID, approval_id: UUID) -> None:
+    step = _run_step(conn, action_id)
+    if step is not None:
+        workflows.continue_run(conn, org_id, step, str(approval_id))
+
+
 def _carry_out_later_or_now(
-    conn: Connection, org_id: UUID, action_id: UUID, external: bool
+    conn: Connection, org_id: UUID, action_id: UUID, external: bool, signal: str
 ) -> None:
-    if external:
+    step = _run_step(conn, action_id)
+    if external and step is not None:
+        # An action of a workflow step is carried out by its run, as one of its steps: one path
+        # only, so it can never be attempted twice at once. Queued in this same transaction.
+        workflows.continue_run(conn, org_id, step, signal)
+    elif external:
         # Queued in this same transaction: it exists exactly when the approval is saved.
         workflows.queue_work(conn, EXECUTE, f"action:{action_id}", str(org_id), str(action_id))
     else:
@@ -568,3 +597,82 @@ def seed_rules(conn: Connection, org_id: UUID) -> None:
                 ),
                 {"o": org_id, "k": kind, "r": role.value},
             )
+
+
+# --- for the runner (workflows): questions and actions of one run step ------------------------
+
+
+def ask_question(
+    conn: Connection,
+    org_id: UUID,
+    run_step_id: UUID,
+    title: str,
+    why: str,
+    facts: tuple[dict[str, str], ...] | list[dict[str, str]],
+) -> UUID:
+    """A step's question to a person (SPEC 7.3): anyone in the shop may answer it."""
+    return UUID(
+        str(
+            conn.execute(
+                text(
+                    "insert into approvals (org_id, run_step_id, purpose, title, why, facts, "
+                    "allowed_role) values (:o, :step, 'question', :title, :why, :facts, :role) "
+                    "returning id"
+                ),
+                {
+                    "o": org_id,
+                    "step": run_step_id,
+                    "title": (title.strip() or "Question")[:200],
+                    "why": why[:500],
+                    "facts": Jsonb([{"label": f["label"], "value": f["value"]} for f in facts]),
+                    "role": ANYONE,
+                },
+            ).scalar_one()
+        )
+    )
+
+
+def question_answer(conn: Connection, approval_id: UUID) -> dict[str, Any] | None:
+    """The answer to a step's question, or None while nobody has answered."""
+    row = conn.execute(
+        text(
+            "select answer, reason, changes, actor_id from approval_answers where approval_id = :id"
+        ),
+        {"id": approval_id},
+    ).first()
+    if row is None:
+        return None
+    return {
+        "answer": row.answer,
+        "reason": row.reason,
+        "changes": row.changes,
+        "actor_id": UUID(str(row.actor_id)),
+    }
+
+
+def step_action(conn: Connection, run_step_id: UUID) -> dict[str, Any] | None:
+    """The newest action a step proposed (a person's change is a newer action), with its last
+    status and who approved or rejected it."""
+    row = conn.execute(
+        text(
+            "select id, kind, payload, is_external from actions where run_step_id = :s "
+            "order by created_at desc, id desc limit 1"
+        ),
+        {"s": run_step_id},
+    ).first()
+    if row is None:
+        return None
+    events = conn.execute(
+        text("select status, detail from action_events where action_id = :a order by id"),
+        {"a": row.id},
+    ).all()
+    answered = [e for e in events if e.status in ("approved", "rejected")]
+    return {
+        "id": UUID(str(row.id)),
+        "kind": row.kind,
+        "payload": dict(row.payload),
+        "is_external": row.is_external,
+        "statuses": [e.status for e in events],
+        "status": events[-1].status if events else None,
+        "answer_detail": answered[-1].detail if answered else "",
+    }

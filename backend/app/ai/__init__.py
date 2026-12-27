@@ -1,6 +1,7 @@
 """AI module (section 8). Other modules use only what is exported here."""
 
 from app.ai.adapter import AiAdapter
+from app.ai.configured import configured_adapter
 from app.ai.local import LocalProvider
 from app.ai.outside import PROVIDERS as OUTSIDE_PROVIDERS
 from app.ai.policy import enforce, strictest_label
@@ -42,6 +43,7 @@ __all__ = [
     "remove_provider",
     "set_default_provider",
     "AiAdapter",
+    "configured_adapter",
     "AiError",
     "AiProvider",
     "AiRequest",

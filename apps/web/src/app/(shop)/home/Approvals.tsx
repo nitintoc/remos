@@ -7,6 +7,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { LoadError, Loading } from "@/components/States";
 import { ApiError, api } from "@/lib/api";
 import { errorText, messages } from "@/lib/i18n";
+import { QuestionCard } from "../runs/QuestionCard";
 import styles from "./home.module.css";
 
 type ActionInfo = {
@@ -25,6 +26,7 @@ type Approval = {
   why: string;
   facts: { label: string; value: string }[];
   created_at: string;
+  run_step_id: string | null;
   action: ActionInfo | null;
 };
 type Note = { key: string; text: string; again?: string };
@@ -32,6 +34,7 @@ type Answer = "approve" | "change" | "reject";
 
 const POLL_MS = 2000;
 const POLL_TRIES = 15;
+const REFRESH_MS = 10000;
 
 export function Approvals() {
   const t = messages().approvals;
@@ -51,7 +54,9 @@ export function Approvals() {
   useEffect(() => {
     alive.current = true;
     load();
-    return () => { alive.current = false; };
+    // Workflow steps ask while the worker runs, so new questions are looked for now and then.
+    const timer = setInterval(load, REFRESH_MS);
+    return () => { alive.current = false; clearInterval(timer); };
   }, [load]);
 
   const note = useCallback((n: Note) => setNotes((all) => [n, ...all.filter((x) => x.key !== n.key)].slice(0, 5)), []);
@@ -100,6 +105,11 @@ export function Approvals() {
         <ul className={styles.cards}>
           {shown.map((a) => (
             <li key={a.id}>
+              {a.purpose === "question" && a.run_step_id ? (
+                <QuestionCard item={a} onLater={() => setLater((l) => [...l, a.id])}
+                  onDone={(text) => { note({ key: a.id, text }); load(); }}
+                  onStale={(text) => { note({ key: a.id, text }); load(); }} />
+              ) : (
               <Card item={a} onLater={() => setLater((l) => [...l, a.id])}
                 onDone={(text, follow_id, again) => {
                   note({ key: a.id, text, again });
@@ -107,6 +117,7 @@ export function Approvals() {
                   load();
                 }}
                 onStale={(text) => { note({ key: a.id, text }); load(); }} />
+              )}
             </li>
           ))}
         </ul>

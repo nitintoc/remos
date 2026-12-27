@@ -125,6 +125,9 @@ export function AgentForm({ start, options, onSaved, onCancel }: {
             <span>{tool.name} {tool.status !== "on" && tool.status !== "changed" && <span className="quiet">{f.toolOff}</span>}</span>
           </label>
         ))}
+        {options.tools.filter((tool) => tool.reads_files && toolIds.includes(tool.lineage_id)).map((tool) => (
+          <p key={`files-${tool.lineage_id}`} role="note" style={{ margin: 0 }}>{tool.name}: {f.readsFiles}</p>
+        ))}
       </fieldset>
 
       <fieldset style={{ margin: 0, padding: 0, border: 0, display: "flex", flexDirection: "column", gap: 8 }}>

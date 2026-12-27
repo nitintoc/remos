@@ -15,12 +15,13 @@ import {
   type WorkflowStep,
 } from "@/lib/api";
 import { errorText, messages } from "@/lib/i18n";
+import { StartRun } from "./StartRun";
 import { StepEditor, problemText } from "./StepEditor";
 
 export type BuilderStart = {
   name: string;
   definition: WorkflowDefinition;
-  saved: { lineageId: string; version: number; activeVersion: number | null } | null;
+  saved: { id: string; lineageId: string; version: number; activeVersion: number | null } | null;
 };
 
 function who(step: WorkflowStep, catalog: WorkflowCatalog): string {
@@ -41,6 +42,7 @@ export function Builder({ start, catalog, onBack }: { start: BuilderStart; catal
   const [saved, setSaved] = useState(start.saved);
   const [dirty, setDirty] = useState(start.saved === null);
   const [busy, setBusy] = useState(false);
+  const [testing, setTesting] = useState(false);
   const [note, setNote] = useState<{ text: string; bad: boolean } | null>(null);
   const checkRun = useRef(0);
 
@@ -97,7 +99,7 @@ export function Builder({ start, catalog, onBack }: { start: BuilderStart; catal
       const r = saved
         ? await api<SavedWorkflow>(`/workflows/${saved.lineageId}/versions`, { method: "POST", body: { ...body, base_version: saved.version } })
         : await api<SavedWorkflow>("/workflows", { method: "POST", body });
-      setSaved({ lineageId: r.lineage_id, version: r.version, activeVersion: saved?.activeVersion ?? null });
+      setSaved({ id: r.id, lineageId: r.lineage_id, version: r.version, activeVersion: saved?.activeVersion ?? null });
       setDirty(false);
       setNote({ text: b.saved(r.version), bad: false });
     } catch (err) {
@@ -150,7 +152,7 @@ export function Builder({ start, catalog, onBack }: { start: BuilderStart; catal
     return step ? b.switchFirst(who(step, catalog)) : b.fixFirst;
   }
   let main: { label: string; action: (() => void) | null };
-  if (dirty) main = saveBlocked ? { label: b.fixFirst, action: null } : { label: busy ? b.saving : b.save, action: () => void save() };
+  if (dirty) main = saveBlocked ? { label: name.trim() ? b.fixFirst : b.nameFirst, action: null } : { label: busy ? b.saving : b.save, action: () => void save() };
   else if (firstSwitchProblem) main = { label: nextStepText(firstSwitchProblem), action: null };
   else if (saved && saved.activeVersion === saved.version) main = { label: b.isOn, action: null };
   else main = { label: b.switchOn, action: () => void switchOn() };
@@ -236,14 +238,20 @@ export function Builder({ start, catalog, onBack }: { start: BuilderStart; catal
           {general.map((p) => <li key={p.field + p.code}>{problemText(p)}</li>)}
         </ul>
       )}
-      <p className="quiet" style={{ margin: 0 }}>{b.runsLater}</p>
+      {testing && saved && !dirty && (
+        <StartRun name={name || start.name} lineageId={saved.lineageId} mode="test" versionId={saved.id} onCancel={() => setTesting(false)} />
+      )}
       <div style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "center" }}>
         <button type="button" className="btn btn-main" disabled={!main.action || busy} onClick={() => main.action?.()}>{main.label}</button>
         {!dirty && saved?.activeVersion === saved?.version && saved && (
           <button type="button" className="btn btn-outline" disabled={busy} onClick={() => void switchOff()}>{b.switchOff}</button>
         )}
+        {!dirty && saved && !testing && !saveBlocked && (
+          <button type="button" className="btn btn-outline" disabled={busy} aria-describedby="wf-test-hint" onClick={() => setTesting(true)}>{b.test}</button>
+        )}
         {dirty && saved && <span className="quiet">{b.unsaved}</span>}
       </div>
+      <p id="wf-test-hint" className="quiet" style={{ margin: 0 }}>{dirty ? b.saveBeforeTest : b.testHint}</p>
       <p role="status" className={note?.bad ? "error" : "quiet"} style={{ margin: 0 }}>{note?.text}</p>
     </div>
   );

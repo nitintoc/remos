@@ -53,11 +53,18 @@ services:
     environment:
       REM_APP_DATABASE_URL: postgresql+psycopg://rem_app:${REM_APP_PASSWORD}@postgres:5432/remfoundry
       REM_TEST_MAILBOX_SMTP: mailpit:1025   # M3: approved emails go to the test mailbox
+      # Runs do the work (decision 0024): tools in the sandbox, agents with the AI.
+      REM_SANDBOX_URL: http://sandbox:8100
+      REM_SANDBOX_SECRET: ${REM_SANDBOX_SECRET:?}
+      REM_LOCAL_AI_URL: http://local-ai:8080
+    volumes:
+      - files:/var/lib/remfoundry/files:ro   # a tool reads the request's CAD file; never writes
+      - secrets:/var/lib/remfoundry/secrets:ro   # outside AI keys, read for one call; never stored
     stop_grace_period: 30s    # lets a step in progress finish; a cut-off step runs again later
     depends_on:
       migrate: { condition: service_completed_successfully }
-    networks: [default, mail]
-    # no ports, no files: it reaches the database and the test mailbox
+    networks: [default, sandbox, mail]
+    # no ports and no Docker access; files and keys read-only
 
   mailpit:                  # test mailbox (M3, decision 0021): emails do not leave this computer
     image: axllent/mailpit:v1.35.1

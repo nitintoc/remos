@@ -10,6 +10,7 @@ from sqlalchemy.sql import bindparam
 
 from app.assets.kinds import (
     EDITABLE_KINDS,
+    FIELD_FORMATS,
     TABLE_KINDS,
     check_name,
     flags,
@@ -361,3 +362,33 @@ def request_sender(conn: Connection, revision_id: UUID) -> str | None:
         return None
     sender = row.data.get("sender")
     return sender if isinstance(sender, str) and sender else None
+
+
+def request_fields(conn: Connection, revision_id: UUID) -> dict[str, Any]:
+    """A request's trigger fields for a workflow run (SPEC 6.1): text, sender, subject and the
+    CAD file's id. Not found when it is not a request of this shop."""
+    row = conn.execute(
+        text("select kind, data, file_id from assets where id = :id"), {"id": revision_id}
+    ).first()
+    if row is None or row.kind != "request":
+        raise AppError("not_found", status=404)
+    data = dict(row.data)
+    return {
+        "text": data.get("text"),
+        "sender": data.get("sender"),
+        "subject": data.get("subject"),
+        "cad_file": str(row.file_id) if row.file_id else None,
+    }
+
+
+def field_value(conn: Connection, revision_id: UUID, kind: str, name: str) -> Any:
+    """One readable field (FIELD_FORMATS) of an asset revision of this kind, as a workflow step
+    reads it from an asset an agent picked. Never a wage: people have no readable fields."""
+    if name not in FIELD_FORMATS.get(kind, {}):
+        raise AppError("not_found", status=404)
+    row = conn.execute(
+        text("select kind, name, data from assets where id = :id"), {"id": revision_id}
+    ).first()
+    if row is None or row.kind != kind:
+        raise AppError("not_found", status=404)
+    return row.name if name == "name" else dict(row.data).get(name)

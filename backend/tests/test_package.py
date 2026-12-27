@@ -40,15 +40,23 @@ def test_local_ai_starts_only_with_the_model_and_its_image_reader() -> None:
     assert 'DestName: "mmproj.gguf"' in setup and '-Mmproj ""{app}\\mmproj.gguf""' in setup
 
 
-def test_the_worker_runs_from_the_api_image_and_reaches_only_the_database() -> None:
+def test_the_worker_reads_files_and_keys_but_can_change_neither() -> None:
+    """Decision 0024 (approved by the product owner): runs need the request's file, the sandbox,
+    the AI and outside AI keys. Files and keys are mounted read-only, so the worker can never
+    store a key or change a file. No ports, no migrator password, no Docker."""
     worker = services(PACKAGE / "compose.yaml")["worker"]
     assert "image: remfoundry/api:${REM_VERSION:?}" in worker
     assert '["python", "-m", "app.workflows.worker"]' in worker
     assert "rem_app:${REM_APP_PASSWORD}" in worker and "MIGRATOR" not in worker
     assert "migrate: { condition: service_completed_successfully }" in worker
-    for line in ("\n    ports:", "\n    volumes:"):
-        assert line not in worker, line  # no files, no way in
-    assert "networks: [default, mail]" in worker
+    assert "\n    ports:" not in worker  # no way in
+    mounts = re.findall(r"^      - (\S+)", worker.split("\n    volumes:\n", 1)[1], re.MULTILINE)
+    assert sorted(mounts) == [
+        "files:/var/lib/remfoundry/files:ro",
+        "secrets:/var/lib/remfoundry/secrets:ro",
+    ]
+    assert "networks: [default, sandbox, mail]" in worker
+    assert "docker.sock" not in worker
 
 
 def test_the_test_mailbox_is_shut_in_and_never_goes_online() -> None:

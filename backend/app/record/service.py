@@ -7,6 +7,7 @@ on an entry that is itself out of date. Nothing is recalculated silently: it is 
 from typing import Any
 from uuid import UUID
 
+from psycopg.types.json import Jsonb
 from sqlalchemy import Connection, text
 
 from app.assets import describe as describe_assets
@@ -42,6 +43,43 @@ def based_on(conn: Connection, from_type: str, from_id: UUID) -> list[tuple[str,
         {"t": from_type, "i": from_id},
     ).all()
     return [(r.to_type, UUID(str(r.to_id))) for r in rows]
+
+
+def decide(
+    conn: Connection,
+    *,
+    run_step_id: UUID | None,
+    actor_id: UUID,
+    title: str,
+    choice: dict[str, Any],
+    reason: str = "",
+    replaces: UUID | None = None,
+    based_on_refs: tuple[tuple[str, UUID], ...] | list[tuple[str, UUID]] = (),
+) -> UUID:
+    """Adds a decision (rule 5: never edited). A person's change is a new decision that names the
+    one it replaces; what it was based on is linked."""
+    decision = UUID(
+        str(
+            conn.execute(
+                text(
+                    "insert into decisions (org_id, run_step_id, actor_id, title, choice, reason, "
+                    "replaces_id) values (app_org_id(), :step, :actor, :title, :choice, :reason, "
+                    ":replaces) returning id"
+                ),
+                {
+                    "step": run_step_id,
+                    "actor": actor_id,
+                    "title": title[:200],
+                    "choice": Jsonb(choice),
+                    "reason": reason[:2000],
+                    "replaces": replaces,
+                },
+            ).scalar_one()
+        )
+    )
+    for to_type, to_id in based_on_refs:
+        link(conn, "decision", decision, "based_on", to_type, to_id)
+    return decision
 
 
 def corrections(conn: Connection, actor_id: UUID, limit: int = 10) -> list[dict[str, Any]]:

@@ -396,3 +396,13 @@ def test_the_asset_an_agent_picks_must_be_one_it_was_shown(client: TestClient) -
     assert good["problems"] == [] and good["outputs"]["machine"] == f"asset:{machine['id']}"
     assert "unknown_reference" in _try(client, agent, []).json()["problems"]
     assert "unknown_reference" in _try(client, agent, []).json()["problems"]
+
+
+def test_the_form_says_which_tools_read_files(client: TestClient) -> None:
+    """An agent never handles file ids, so a tool that reads a file is never offered to it
+    (decision 0022). The form says so instead of letting it be ticked silently."""
+    new_shop(client)
+    client.get("/api/tools")  # adds the built-in CAD analyzer
+    options = client.get("/api/agents/options").json()
+    (cad,) = [t for t in options["tools"] if t["name"] == "CAD analyzer"]
+    assert cad["reads_files"] is True
