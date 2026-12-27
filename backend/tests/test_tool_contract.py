@@ -157,3 +157,23 @@ def test_lists_tables_and_yes_no_are_compared_item_by_item() -> None:
     bad = good | {"limited": False, "holes": [{"diameter": "12", "count": "4"}]}
     assert mismatches(d, bad, actual) == ["holes", "limited"]
     assert mismatches(d, good | {"size": ["100", "60"]}, actual) == ["size"]
+
+
+def test_an_asset_is_only_a_result_of_agents_never_of_tools() -> None:
+    """Tools calculate from values; picking one of the shop's assets is an agent's result."""
+    machine = {"name": "machine", "label": "Machine", "type": "asset", "kind": "machine"}
+    assert FieldSpec.model_validate(machine).kind == "machine"
+    with pytest.raises(ValidationError, match="asset_needs_kind"):
+        FieldSpec.model_validate(machine | {"kind": None})
+    with pytest.raises(ValidationError, match="unknown_asset_kind"):
+        FieldSpec.model_validate(machine | {"kind": "person"})
+    for where in ("inputs", "outputs"):
+        d = {
+            "name": "t",
+            "description": "",
+            "inputs": [],
+            "outputs": [{"name": "x", "label": "x", "type": "number", "unit": "mm"}],
+        }
+        d[where] = [*d[where], machine]
+        with pytest.raises(ValidationError, match="assets_are_for_agents"):
+            ToolDefinition.model_validate(d)

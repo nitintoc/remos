@@ -16,7 +16,7 @@ import {
 } from "@/lib/api";
 import { errorText, messages } from "@/lib/i18n";
 
-type Kind = "number" | "text" | "yes_no" | "list_number" | "list_text";
+export type Kind = "number" | "text" | "yes_no" | "list_number" | "list_text" | `asset_${string}`;
 export type Row = { key: number; label: string; name: string; kind: Kind; unit: string };
 export type EditorStart = {
   mode: "python" | "ai" | "edit";
@@ -30,12 +30,12 @@ export type EditorStart = {
 };
 
 let nextKey = 1;
-const KINDS: Kind[] = ["number", "text", "yes_no", "list_number", "list_text"];
+export const KINDS: Kind[] = ["number", "text", "yes_no", "list_number", "list_text"];
 
 export function rowFrom(f: ToolField | SuggestedField): Row {
   const items = "items" in f ? f.items : null;
   const kind: Kind =
-    f.type === "list" ? (items === "text" ? "list_text" : "list_number") : KINDS.includes(f.type as Kind) ? (f.type as Kind) : "number";
+    f.type === "asset" ? `asset_${"kind" in f ? (f.kind ?? "") : ""}` : f.type === "list" ? (items === "text" ? "list_text" : "list_number") : KINDS.includes(f.type as Kind) ? (f.type as Kind) : "number";
   return { key: nextKey++, label: f.label, name: f.name, kind, unit: f.unit ?? "" };
 }
 
@@ -58,6 +58,7 @@ export function toField(r: Row): Record<string, unknown> {
   const base = { name: r.name.trim(), label: r.label.trim() || r.name.trim(), unit: numeric ? r.unit.trim() || null : null };
   if (r.kind === "list_number") return { ...base, type: "list", items: "number" };
   if (r.kind === "list_text") return { ...base, type: "list", items: "text" };
+  if (r.kind.startsWith("asset_")) return { ...base, type: "asset", kind: r.kind.slice(6) };
   return { ...base, type: r.kind };
 }
 
@@ -110,9 +111,9 @@ function problemText(e: FieldError, start: { inputs: Row[]; outputs: Row[] }): s
   }
 }
 
-export function RowsEditor({ legend, hint, rows, onChange, addLabel, idPrefix, rowWord, nameLabel }: {
+export function RowsEditor({ legend, hint, rows, onChange, addLabel, idPrefix, rowWord, nameLabel, kinds = KINDS }: {
   legend: string; hint: string; rows: Row[]; onChange: (rows: Row[]) => void; addLabel: string; idPrefix: string; rowWord: string;
-  nameLabel?: string;
+  nameLabel?: string; kinds?: Kind[];
 }) {
   const t = messages().tools.editor;
   const set = (key: number, patch: Partial<Row>) => onChange(rows.map((r) => (r.key === key ? { ...r, ...patch } : r)));
@@ -137,7 +138,7 @@ export function RowsEditor({ legend, hint, rows, onChange, addLabel, idPrefix, r
               style={{ flex: "3 1 150px", minWidth: 0, fontFamily: "ui-monospace, Menlo, Consolas, monospace" }} />
             <select className="input" aria-label={t.cell(rowWord, i + 1, t.format)} value={r.kind}
               onChange={(e) => set(r.key, { kind: e.target.value as Kind })} style={{ flex: "2 1 130px", minWidth: 0 }}>
-              {KINDS.map((k) => <option key={k} value={k}>{t.formats[k]}</option>)}
+              {[...kinds, ...(kinds.includes(r.kind) ? [] : [r.kind])].map((k) => <option key={k} value={k}>{t.formats[k] ?? k}</option>)}
             </select>
             <input className="input" aria-label={t.cell(rowWord, i + 1, t.unit)} placeholder={numeric ? t.unit : "–"} value={numeric ? r.unit : ""}
               disabled={!numeric} onChange={(e) => set(r.key, { unit: e.target.value })} style={{ flex: "1 1 80px", minWidth: 0 }} />

@@ -10,7 +10,7 @@
 """
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 from uuid import UUID
 
@@ -52,6 +52,7 @@ class Context:
     parts: list[ai.ContentPart]
     refs: frozenset[str]  # the references the agent may give in based_on
     similar_jobs_found: bool | None  # None: not asked for
+    ref_kinds: dict[str, str] = field(default_factory=lambda: {})  # asset ref -> its kind
 
 
 def _value(value: Any, names: dict[str, str]) -> str:
@@ -105,11 +106,13 @@ def load(
         raise ValueError("not a shop asset kind")  # the definition check refuses these first
     parts: list[ai.ContentPart] = []
     refs: set[str] = set()
+    ref_kinds: dict[str, str] = {}
     machine_names = {m["lineage_id"]: m["name"] for m in assets.list_assets(conn, "machine")}
     lines: list[str] = []
     for kind in kinds:
         items = _newest(conn, kind)
         refs.update(f"asset:{i['id']}" for i in items)
+        ref_kinds.update({f"asset:{i['id']}": kind for i in items})
         if kind == "document":
             parts.extend(_documents(conn, items))
             continue
@@ -138,4 +141,6 @@ def load(
         parts.append(
             ai.ContentPart(kind="text", label=ai.Label.SHOP, text="Similar past jobs: none found.")
         )
-    return Context(parts=parts, refs=frozenset(refs), similar_jobs_found=similar)
+    return Context(
+        parts=parts, refs=frozenset(refs), similar_jobs_found=similar, ref_kinds=ref_kinds
+    )

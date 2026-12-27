@@ -111,6 +111,42 @@ MODELS: dict[str, type[KindData]] = {
     "document": Document,
     "request": Request,
 }
+# What a workflow step may read from an asset an agent picked (SPEC 6.1: "a field of an asset
+# it returned"), with format and unit. {currency} is the shop's currency. Material stock has no
+# stated unit, so it is left out rather than guessed. People are not here: an agent never
+# gives back a person, and wages are no asset field at all (rule 9).
+FIELD_FORMATS: dict[str, dict[str, tuple[str, str | None]]] = {
+    "machine": {
+        "name": ("text", None),
+        "type": ("text", None),
+        "travel_x_mm": ("number", "mm"),
+        "travel_y_mm": ("number", "mm"),
+        "travel_z_mm": ("number", "mm"),
+        "max_rpm": ("number", "rpm"),
+        "rate_per_hour": ("number", "{currency}/h"),
+    },
+    "consumable_tool": {
+        "name": ("text", None),
+        "material": ("text", None),
+        "diameter_mm": ("number", "mm"),
+        "in_stock": ("number", "pcs"),
+        "reorder_at": ("number", "pcs"),
+        "price_each": ("number", "{currency}"),
+    },
+    "material": {
+        "name": ("text", None),
+        "form": ("text", None),
+        "size_mm": ("text", None),
+        "price_per_kg": ("number", "{currency}/kg"),
+        "density_g_cm3": ("number", "g/cm³"),
+        "supplier": ("text", None),
+    },
+    "labour_rate": {
+        "name": ("text", None),
+        "rate_per_hour": ("number", "{currency}/h"),
+    },
+}
+
 TABLE_KINDS = [k for k in MODELS if k != "request"]  # the tables on the Assets page
 EDITABLE_KINDS = [k for k in TABLE_KINDS if k != "document"]  # documents come from files
 MAX_NAME = 200

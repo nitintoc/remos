@@ -91,3 +91,8 @@ form is built from its results; a small local AI does best when the job is short
 Nothing is saved or sent. It needs the local AI on 127.0.0.1:8090 (or an outside AI the owner
 added). Mark a value "From a document or email" to send it as quoted data; with drawings kept on
 this computer, such a value cannot go to an outside AI and the run stops with that message.
+
+## Workflows (M3 step 4, decision 0023)
+Workflows are built on the Workflows page; every change is checked by the server
+(`POST /api/workflows/check`). A saved version is off; switching on needs every tool and agent
+it uses to be on. Running and testing a workflow come with step 5.

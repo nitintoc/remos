@@ -95,6 +95,8 @@ def _plain(value: Any) -> Any:
 
 
 def _spec(spec: tools.FieldSpec) -> str:
+    if spec.type == "asset":
+        return f"{spec.name} (the asset id of one {spec.kind} shown to you, such as asset:<id>)"
     return f"{spec.name} ({spec.type}{', ' + spec.unit if spec.unit else ''})"
 
 
@@ -247,7 +249,15 @@ def _fill_outputs(
             return {k: put(v) for k, v in value.items()}  # pyright: ignore[reportUnknownVariableType]
         return value
 
-    filled = {s.name: put(outputs.get(s.name)) for s in specs}
+    filled: dict[str, Any] = {}
+    for s in specs:
+        if s.type == "asset":  # one of the shop's assets it was shown, of the right kind
+            value = outputs.get(s.name)
+            if value is not None and r.p.context.ref_kinds.get(str(value)) != s.kind:
+                problems.append("unknown_reference")
+            filled[s.name] = value
+        else:
+            filled[s.name] = put(outputs.get(s.name))
     if any(filled[s.name] in (None, "", []) for s in specs):
         problems.append("missing_output")
     for t in texts:

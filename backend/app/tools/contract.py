@@ -9,7 +9,9 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.core.errors import InvalidInput
 
-FieldType = Literal["number", "text", "yes_no", "list", "table", "cad_file", "drawing"]
+FieldType = Literal["number", "text", "yes_no", "list", "table", "cad_file", "drawing", "asset"]
+# An agent may give back one of the shop's assets it was shown (SPEC 6.1 "a3.machine"): only these.
+ASSET_RESULT_KINDS = ("machine", "consumable_tool", "material", "labour_rate")
 SimpleType = Literal["number", "text", "yes_no"]
 NAME = r"^[a-z][a-z0-9_]{0,39}$"
 
@@ -38,6 +40,7 @@ class FieldSpec(BaseModel):
     unit: str | None = Field(default=None, max_length=20)
     items: SimpleType | None = None  # lists only
     columns: tuple[Column, ...] | None = None  # tables only
+    kind: str | None = None  # assets only: which kind of asset
 
     @model_validator(mode="after")
     def _shape(self) -> Self:
@@ -50,6 +53,10 @@ class FieldSpec(BaseModel):
             raise ValueError("table_needs_columns")
         if self.columns and len({c.name for c in self.columns}) != len(self.columns):
             raise ValueError("duplicate_name")
+        if (self.type == "asset") != (self.kind is not None):
+            raise ValueError("asset_needs_kind")
+        if self.kind is not None and self.kind not in ASSET_RESULT_KINDS:
+            raise ValueError("unknown_asset_kind")
         return self
 
 
@@ -68,6 +75,8 @@ class ToolDefinition(BaseModel):
                 raise ValueError("duplicate_name")
         if any(f.type in ("cad_file", "drawing") for f in self.outputs):
             raise ValueError("files_are_inputs_only")
+        if any(f.type == "asset" for f in (*self.inputs, *self.outputs)):
+            raise ValueError("assets_are_for_agents")
         return self
 
 
@@ -138,6 +147,13 @@ def _read_field(spec: FieldSpec, value: object) -> tuple[Any, str | None]:
             rows.append(out)
         return rows, None
     return _read(spec.type, value)
+
+
+def value_problem(spec: FieldSpec, value: object) -> str | None:
+    """Why one value does not fit a field (such as a fixed value in a workflow), or None."""
+    if value is None:
+        return "required"
+    return _read_field(spec, value)[1]
 
 
 def read_inputs(definition: ToolDefinition, values: dict[str, Any]) -> dict[str, Any]:

@@ -19,6 +19,7 @@ from app.api import (
     gate_routes,
     record_routes,
     tool_routes,
+    workflow_routes,
 )
 from app.core.config import get_settings
 from app.core.errors import AppError, InvalidInput, pydantic_code
@@ -137,6 +138,7 @@ def create_app() -> FastAPI:
     app.include_router(tool_routes.router)
     app.include_router(gate_routes.router)
     app.include_router(agent_routes.router)
+    app.include_router(workflow_routes.router)
     return app
 
 

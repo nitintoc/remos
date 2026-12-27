@@ -1,9 +1,8 @@
-import { NotBuilt } from "@/components/States";
-import { messages } from "@/lib/i18n";
+import WorkflowsPage from "./view";
 
-// Not built yet; no data, so nothing to wait for, but it renders inside the client layout.
+// The list comes from the API in the browser; nothing to prerender.
 export const instant = false;
 
 export default function Page() {
-  return <NotBuilt title={messages().nav.workflows} milestone="3" />;
+  return <WorkflowsPage />;
 }

@@ -140,10 +140,11 @@ export type ToolColumn = { name: string; label: string; type: "number" | "text" 
 export type ToolField = {
   name: string;
   label: string;
-  type: "number" | "text" | "yes_no" | "list" | "table" | "cad_file" | "drawing";
+  type: "number" | "text" | "yes_no" | "list" | "table" | "cad_file" | "drawing" | "asset";
   unit: string | null;
   items: "number" | "text" | null;
   columns: ToolColumn[] | null;
+  kind?: string | null;
 };
 export type ToolVersionDetail = {
   id: string;
@@ -166,6 +167,45 @@ export type SuggestedField = { name: string; label: string; type: string; unit: 
 export type ScriptRead = { inputs: SuggestedField[]; outputs: SuggestedField[]; problems: FieldError[] };
 export type ToolDraft = { definition: ToolVersionDetail["definition"]; code: string; problems: FieldError[] };
 export type SavedTool = { id: string; lineage_id: string; version: number; origin: string };
+
+export type StepInput = string | { value: string | number | boolean | (string | number)[] } | { person: string };
+export type WorkflowStep = {
+  key: string;
+  op: number;
+  name: string;
+  type: "tool" | "agent" | "person" | "action";
+  uses?: string | null;
+  in: Record<string, StepInput>;
+  ask: "always" | "unsure" | "never";
+  instruction?: string;
+  context?: string[];
+  outputs?: ToolField[];
+};
+export type WorkflowDefinition = { schema: 1; trigger: { type: "request" | "email_received" }; steps: WorkflowStep[] };
+export type WorkflowProblem = { field: string; code: string; blocks: "save" | "switch_on" };
+export type WorkflowSummary = {
+  lineage_id: string;
+  latest_id: string;
+  latest_version: number;
+  active_version: number | null;
+  name: string;
+  steps: number;
+  trigger: string;
+  status: "on" | "off" | "changed";
+};
+export type WorkflowCatalog = {
+  tools: { lineage_id: string; name: string; on: boolean; inputs: ToolField[]; outputs: ToolField[] }[];
+  agents: { lineage_id: string; name: string; on: boolean; outputs: ToolField[]; asset_kinds: string[] }[];
+  trigger_fields: ToolField[];
+  actions: Record<string, ToolField[]>;
+  asset_fields: Record<string, ToolField[]>;
+  email_connected: boolean;
+};
+export type WorkflowVersionDetail = {
+  id: string; lineage_id: string; version: number; name: string;
+  definition: WorkflowDefinition; problems: WorkflowProblem[]; created_at: string;
+};
+export type SavedWorkflow = { id: string; lineage_id: string; version: number };
 
 export type AgentAsk = "always" | "unsure" | "never";
 export type AgentDefinition = {

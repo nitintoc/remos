@@ -66,6 +66,8 @@ def check_definition(data: dict[str, Any], providers: tuple[str, ...]) -> AgentD
             problems.append((f"outputs.{i}.unit", "prices_come_from_tools"))
         if out.name in RESERVED:
             problems.append((f"outputs.{i}.name", "reserved_name"))
+        if out.kind is not None and out.kind not in definition.asset_kinds:
+            problems.append((f"outputs.{i}.kind", "asset_kind_not_allowed"))
     if definition.provider is not None and definition.provider not in providers:
         problems.append(("provider", "provider_not_added"))
     if problems:
@@ -91,6 +93,8 @@ def _python_type(spec: FieldSpec) -> Any:
     if spec.type == "table":
         cells = {c.name: (_SIMPLE[c.type] | None, None) for c in spec.columns or ()}
         return list_of[_model(f"Row_{spec.name}", cells)]
+    if spec.type == "asset":  # the asset id of an item it was shown, such as asset:<id>
+        return str
     return _SIMPLE[spec.type]
 
 

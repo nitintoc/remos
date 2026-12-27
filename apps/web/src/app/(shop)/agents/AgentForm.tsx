@@ -6,11 +6,13 @@
 import { useState } from "react";
 import { ApiError, api, type AgentAsk, type AgentDefinition, type AgentOptions, type FieldError, type SavedAgent } from "@/lib/api";
 import { errorText, messages } from "@/lib/i18n";
-import { RowsEditor, emptyRow, rowFrom, toField, type Row } from "../tools/ToolEditor";
+import { KINDS, RowsEditor, emptyRow, rowFrom, toField, type Kind, type Row } from "../tools/ToolEditor";
 
 export type FormStart = { definition: AgentDefinition | null; lineageId?: string; baseVersion?: number };
 
 const ASKS: AgentAsk[] = ["unsure", "always", "never"];
+// An agent may give back one of these, if it may see that list (SPEC 6.1 "a3.machine").
+const ASSET_RESULTS = ["machine", "consumable_tool", "material", "labour_rate"];
 
 function problemText(e: FieldError, outputs: Row[]): string {
   const p = messages().agents.form.problems;
@@ -39,6 +41,8 @@ function problemText(e: FieldError, outputs: Row[]): string {
       return p[e.code];
     case "duplicate_name":
       return p.duplicate_name;
+    case "asset_kind_not_allowed":
+      return p.asset_kind_not_allowed(where);
     default:
       return p.other(where);
   }
@@ -135,7 +139,8 @@ export function AgentForm({ start, options, onSaved, onCancel }: {
       </fieldset>
 
       <RowsEditor legend={f.outputs} hint={f.outputsHint} rows={outputs} onChange={setOutputs} addLabel={f.addOutput}
-        idPrefix="agent-output" rowWord={f.output} nameLabel={f.outputName} />
+        idPrefix="agent-output" rowWord={f.output} nameLabel={f.outputName}
+        kinds={[...KINDS, ...ASSET_RESULTS.filter((k) => kinds.includes(k)).map((k): Kind => `asset_${k}`)]} />
 
       <fieldset style={{ margin: 0, padding: 0, border: 0, display: "flex", flexDirection: "column", gap: 8 }}>
         <legend style={{ padding: 0, fontSize: 18 }}>{f.ask}</legend>

@@ -2,7 +2,15 @@
 
 from app.tools.cad import CAD_ANALYZER
 from app.tools.cad import run_builtin as run_cad_analyzer
-from app.tools.contract import FieldSpec, ToolDefinition, check_outputs, mismatches, read_inputs
+from app.tools.contract import (
+    ASSET_RESULT_KINDS,
+    FieldSpec,
+    ToolDefinition,
+    check_outputs,
+    mismatches,
+    read_inputs,
+    value_problem,
+)
 from app.tools.drafting import draft_tool
 from app.tools.runner import ScriptRunner, ToolFile, ToolRun, ToolRunners, ToolVersion
 from app.tools.sandbox import SandboxClient
@@ -25,6 +33,8 @@ from app.tools.service import (
 )
 
 __all__ = [
+    "ASSET_RESULT_KINDS",
+    "value_problem",
     "CAD_ANALYZER",
     "FieldSpec",
     "SandboxClient",

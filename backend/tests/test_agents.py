@@ -361,3 +361,38 @@ def test_a_tool_that_is_not_allowed_cannot_be_called(client: TestClient) -> None
     _fake(client, _answer(outputs=None, use_tool={"tool": "tool_1", "inputs": {"minutes": 1}}))
     result = _try(client, _create(client), []).json()
     assert result["asks_person"] is True and result["tool_calls"] == []
+
+
+# --- an agent picks one of the shop's assets (SPEC 6.1 "a3.machine.rate_per_hour") ---------------
+
+MACHINE_OUT = [{"name": "machine", "label": "Machine", "type": "asset", "kind": "machine"}]
+
+
+def test_an_agent_may_only_give_back_a_kind_of_asset_it_may_see(client: TestClient) -> None:
+    new_shop(client)
+    r = client.post(
+        "/api/agents",
+        json={"definition": _definition(outputs=MACHINE_OUT, asset_kinds=["material"])},
+    )
+    assert r.status_code == 422
+    assert {"field": "outputs.0.kind", "code": "asset_kind_not_allowed"} in r.json()["error"][
+        "fields"
+    ]
+
+
+def test_the_asset_an_agent_picks_must_be_one_it_was_shown(client: TestClient) -> None:
+    new_shop(client)
+    machine = client.get("/api/assets", params={"kind": "machine"}).json()["items"][0]
+    client.post("/api/assets", json={"kind": "material", "name": "C45", "data": {}})
+    material = client.get("/api/assets", params={"kind": "material"}).json()["items"][0]
+    _fake(
+        client,
+        _answer({"machine": f"asset:{machine['id']}"}),
+        _answer({"machine": "asset:made-up"}),
+        _answer({"machine": f"asset:{material['id']}"}),  # shown? no: and not a machine
+    )
+    agent = _create(client, outputs=MACHINE_OUT, asset_kinds=["machine"])
+    good = _try(client, agent, []).json()
+    assert good["problems"] == [] and good["outputs"]["machine"] == f"asset:{machine['id']}"
+    assert "unknown_reference" in _try(client, agent, []).json()["problems"]
+    assert "unknown_reference" in _try(client, agent, []).json()["problems"]
