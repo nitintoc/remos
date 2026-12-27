@@ -15,3 +15,9 @@ with engine.begin() as connection:
     with context.begin_transaction():
         context.run_migrations()
 engine.dispose()
+
+# The workflow engine's own tables, created by this role too (M3, decision 0020).
+if not context.is_offline_mode():
+    from app.workflows.engine import migrate_system
+
+    migrate_system(url)

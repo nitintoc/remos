@@ -40,6 +40,16 @@ def test_local_ai_starts_only_with_the_model_and_its_image_reader() -> None:
     assert 'DestName: "mmproj.gguf"' in setup and '-Mmproj ""{app}\\mmproj.gguf""' in setup
 
 
+def test_the_worker_runs_from_the_api_image_and_reaches_only_the_database() -> None:
+    worker = services(PACKAGE / "compose.yaml")["worker"]
+    assert "image: remfoundry/api:${REM_VERSION:?}" in worker
+    assert '["python", "-m", "app.workflows.worker"]' in worker
+    assert "rem_app:${REM_APP_PASSWORD}" in worker and "MIGRATOR" not in worker
+    assert "migrate: { condition: service_completed_successfully }" in worker
+    for line in ("\n    ports:", "\n    volumes:", "\n    networks:"):
+        assert line not in worker, line  # default network only: database, no files, no way in
+
+
 def test_setup_stops_when_another_version_is_installed() -> None:
     setup = (REPO / "installer/windows/remfoundry.iss").read_text("utf-8")
     first = setup.index("function InitializeSetup")

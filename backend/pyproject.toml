@@ -15,6 +15,7 @@ dependencies = [
   "argon2-cffi==25.1.0",
   "httpx==0.29.0",  # local AI and outside providers (M2); also used by the test client
   "cadquery-ocp-novtk==8.0.1.1.0",  # Open CASCADE for the CAD analyzer (M2), without VTK
+  "dbos==3.9.0",  # workflow engine (M3, decision 0020); only its MIT part, no enterprise add-on
 ]
 
 [dependency-groups]

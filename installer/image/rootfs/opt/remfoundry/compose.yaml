@@ -46,6 +46,17 @@ services:
     depends_on:
       migrate: { condition: service_completed_successfully }
 
+  worker:                   # runs workflows from the queue (M3, decision 0020); the API only queues
+    image: remfoundry/api:${REM_VERSION:?}
+    command: ["python", "-m", "app.workflows.worker"]
+    restart: unless-stopped
+    environment:
+      REM_APP_DATABASE_URL: postgresql+psycopg://rem_app:${REM_APP_PASSWORD}@postgres:5432/remfoundry
+    stop_grace_period: 30s    # lets a step in progress finish; a cut-off step runs again later
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    # no ports, no files: it reaches only the database
+
   sandbox:                  # runs user scripts in throw-away gVisor boxes (spec 9.5)
     image: remfoundry/sandbox-runner:${REM_VERSION:?}
     restart: unless-stopped

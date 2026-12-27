@@ -17,6 +17,12 @@ Last checked 2026-12-26 from installed package metadata; Open CASCADE and FreeIm
 | pydantic-settings | 2.16.4 | MIT | backend |
 | argon2-cffi | 25.1.0 | MIT | backend |
 | httpx | 0.29.0 | BSD-3-Clause | backend (local AI; outside providers later) |
+| dbos (DBOS Transact) | 3.9.0 | MIT | backend (workflow engine, M3, decision 0020). Its optional add-on dbos-enterprise is proprietary: not installed, not used, and a test checks that |
+| croniter | 8.0.1 | MIT | backend (needed by dbos) |
+| greenlet | 3.5.6 | MIT AND PSF-2.0 | backend (needed by dbos) |
+| python-dateutil | 4.0.0 | BSD-3-Clause | backend (needed by dbos) |
+| pyyaml | 6.0.5 | MIT | backend (needed by dbos) |
+| tzdata | 2026.6 | Apache-2.0 | backend, on Windows only (needed by python-dateutil and psycopg); not in the Linux image |
 | cadquery-ocp-novtk (Python binding "OCP") | 8.0.1.1.0 | Apache-2.0 | backend (CAD analyzer, M2) |
 | cadquery-ocp-proxy | 8.0.1.1.0 | Apache-2.0 | backend (version marker for the above) |
 | Open CASCADE Technology (bundled in the wheel above, 51 libTK* libraries) | 8.0.1 | LGPL-2.1-only WITH OCCT-exception-1.0 | backend. The exception asks for a prominent notice that the product uses Open CASCADE: add it to the About text and the support file before M5 |

@@ -1,6 +1,6 @@
 # API container (also runs migrations as a one-shot). Build context: repository root.
 # Base images are pinned by tag here; build.sh records the exact digests in dist/versions.txt.
-# UNTESTED: not built yet (no Linux build machine on the dev PC, see docs/packaging-trial.md).
+# Also the workflow worker (M3): same image, command python -m app.workflows.worker.
 FROM ghcr.io/astral-sh/uv:0.14.0 AS uv
 
 FROM debian:trixie-slim AS build

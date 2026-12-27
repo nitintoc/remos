@@ -41,6 +41,7 @@ REM_APP_DATABASE_URL=postgresql+psycopg://rem_app:<REM_APP_PASSWORD>@127.0.0.1:5
 | Backend checks in WSL | repo | `wsl -d Ubuntu-24.04 -- bash /mnt/c/<path>/remos/deploy/dev/test-wsl.sh` (pytest), `CHECK=lint` for ruff; pyright as below |
 | API in WSL | repo | `wsl -d Ubuntu-24.04 -- bash /mnt/c/<path>/remos/deploy/dev/api-wsl.sh` in its own window; keep it open (WSL stops Ubuntu when its last window closes); Ctrl+C stops it |
 | Sandbox in WSL | repo | `wsl -d Ubuntu-24.04 -- bash /mnt/c/<path>/remos/deploy/dev/sandbox-wsl.sh` in its own window, before the API; without it script tools answer "not available" |
+| Worker in WSL | repo | `wsl -d Ubuntu-24.04 -- bash /mnt/c/<path>/remos/deploy/dev/worker-wsl.sh` in its own window, after the API (which migrates). Runs workflows the API queues (M3); without it they wait in the queue |
 | Document reader in WSL | repo | `wsl -d Ubuntu-24.04 -- bash /mnt/c/<path>/remos/deploy/dev/reader-wsl.sh` in its own window, before the API; on 127.0.0.1:8110. The first build downloads about 2 GB. Without it documents wait as "not read" |
 | Document reader checks in WSL | repo | `wsl -d Ubuntu-24.04 -- bash /mnt/c/<path>/remos/deploy/dev/reader-test-wsl.sh` (pytest inside the reader image, no network, real Docling), `CHECK=lint` for ruff; pyright: `npx pyright@1.1.414` in doc-reader |
 | Sandbox checks in WSL | repo | `wsl -d Ubuntu-24.04 -- bash /mnt/c/<path>/remos/deploy/dev/sandbox-test-wsl.sh` (pytest with real gVisor), `CHECK=lint` for ruff; pyright: `npx pyright@1.1.414` in sandbox-runner |
