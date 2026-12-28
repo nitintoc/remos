@@ -598,6 +598,16 @@ async def _check_workflow(out: BaseModel, _s: Scripts) -> dict[str, bool]:
     }
 
 
+def _short_workflow_request(lang: str) -> Callable[[UUID], ai.AiRequest]:
+    """The short form the app gives the AI on this computer (decision 0027)."""
+    return lambda org: workflows.short_request(org, WORKFLOW_JOB[lang], DRAFT_CONTEXT, [])
+
+
+async def _check_short_workflow(out: BaseModel, s: Scripts) -> dict[str, bool]:
+    assert isinstance(out, workflows.ShortDraftBase)
+    return await _check_workflow(workflows.to_full(out, DRAFT_CONTEXT), s)
+
+
 def _agent_draft_request(lang: str) -> Callable[[UUID], ai.AiRequest]:
     listing = agents.tools_text(DRAFT_OFFERED)
     return lambda org: agents.draft_request(org, AGENT_JOB[lang], listing, [])
@@ -713,6 +723,16 @@ def _cases() -> list[Case]:
                 lang,
                 _workflow_request(lang),
                 _check_workflow,
+                rules=3,
+            )
+        )
+        cases.append(
+            Case(
+                f"workflow_draft_short_{lang}",
+                "workflow_draft",
+                lang,
+                _short_workflow_request(lang),
+                _check_short_workflow,
                 rules=3,
             )
         )

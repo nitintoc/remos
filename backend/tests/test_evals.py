@@ -174,6 +174,19 @@ QUOTE_WORKFLOW: dict[str, Any] = {
 }  # fmt: skip
 
 
+SHORT_QUOTE: dict[str, Any] = {
+    "name": "Quotes",
+    "steps": [
+        {"name": "Estimate the minutes", "type": "agent", "uses": "new",
+         "about": "Estimate the machining minutes per part and pick the machine.",
+         "outputs": [{"name": "minutes", "label": "Minutes", "type": "number", "unit": "min"},
+                     {"name": "machine", "label": "Machine", "type": "asset", "kind": "machine"}]},
+        {"name": "Work out the price", "type": "tool", "uses": ev.PRICE_TOOL},
+        {"name": "Send the quote", "type": "action", "uses": "send_email"},
+    ],
+}  # fmt: skip
+
+
 def good_answer(case: ev.Case) -> BaseModel:
     lang = case.language
     if case.use == "ai_test":
@@ -192,6 +205,8 @@ def good_answer(case: ev.Case) -> BaseModel:
         return agent_answer(lang)
     if case.use == "agent_draft":
         return agents.AgentDraft.model_validate(MINUTES_AGENT)
+    if case.id.startswith("workflow_draft_short"):
+        return workflows.short_schema(ev.DRAFT_CONTEXT).model_validate(SHORT_QUOTE)
     if case.use == "workflow_draft":
         return workflows.WorkflowDraft.model_validate(QUOTE_WORKFLOW)
     if case.use == "drawing_image":

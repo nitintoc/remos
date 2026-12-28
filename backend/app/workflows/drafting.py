@@ -374,13 +374,25 @@ async def draft_workflow(
 ) -> dict[str, Any]:
     """A checked draft, or AppError("workflow_draft_invalid"): the screen then opens an empty
     workflow that can be built by hand."""
+    from app.workflows.short_draft import ShortDraftBase, short_request, to_full
+
+    # The AI on this computer gets the short form; an outside AI the full one (decision 0027).
+    chosen = adapter.providers.get(provider or settings.default_provider)
+    local = chosen is not None and chosen.is_inside
     problems: list[Problem] = []
     for _ in range(2):
-        result = await adapter.run(
-            draft_request(org_id, description, ctx, problems, provider), settings
-        )
-        assert isinstance(result.output, WorkflowDraft)
-        found, blocking = checked(result.output, ctx)
+        make = short_request if local else draft_request
+        result = await adapter.run(make(org_id, description, ctx, problems, provider), settings)
+        if isinstance(result.output, ShortDraftBase):
+            try:
+                draft = to_full(result.output, ctx)
+            except ValidationError as err:
+                problems = _shape(err, "")
+                continue
+        else:
+            assert isinstance(result.output, WorkflowDraft)
+            draft = result.output
+        found, blocking = checked(draft, ctx)
         if found is not None:
             return found
         problems = [(p["field"], p["code"]) for p in blocking]

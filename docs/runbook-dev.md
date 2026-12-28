@@ -116,10 +116,10 @@ appear on Home and on the run's page. A run that seems stuck: check the worker's
 
 ## Describing a job (M3 step 7, decision 0026)
 
-- Home's **Create** and **Describe a job** on Workflows ask the AI for a draft. On the local AI
-  this is slow (about 3 tokens a second on this processor): a draft takes about nine minutes and
-  runs past the 5-minute limit, so the builder opens empty with "took too long". That is the
-  intended way out, not a fault. With an outside AI added on the AI page, "Which AI drafts it"
+- Home's **Create** and **Describe a job** on Workflows ask the AI for a draft. The AI on this
+  computer gets a short form and the app connects the steps (decision 0027): about one to two
+  minutes on this processor. If it still runs past the 5-minute limit, the builder opens empty
+  with "took too long". That is the intended way out, not a fault. With an outside AI added on the AI page, "Which AI drafts it"
   appears on Workflows; Home's Create always uses the shop's choice.
 - A draft lives only in the browser tab until it is opened in the builder; closing the tab
   throws it away. Nothing is created until the person saves each new agent and tool.

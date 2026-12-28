@@ -106,7 +106,11 @@ def shop(client: TestClient) -> tuple[TestClient, str]:
 
 
 def scripted(client: TestClient, *replies: Any) -> FakeProvider:
-    fake = FakeProvider(replies=[r if isinstance(r, str) else json.dumps(r) for r in replies])
+    """The full form, as an AI that is not on this computer gets it (the shop's default here).
+    The short form for the AI on this computer is tested in test_local_draft.py."""
+    fake = FakeProvider(
+        is_inside=False, replies=[r if isinstance(r, str) else json.dumps(r) for r in replies]
+    )
     client.app.state.ai = ai.AiAdapter([fake])  # type: ignore[attr-defined]
     return fake
 

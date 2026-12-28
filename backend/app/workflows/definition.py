@@ -157,7 +157,7 @@ def _unit(unit: str | None) -> str:
     return re.sub(r"\s+", "", unit or "").casefold()
 
 
-def _same_format(source: FieldSpec, target: FieldSpec) -> str | None:
+def same_format(source: FieldSpec, target: FieldSpec) -> str | None:
     if source.type != target.type or source.items != target.items or source.kind != target.kind:
         return "format_differs"
     if source.type == "table":
@@ -233,7 +233,7 @@ class _Checker:
         if problem:
             self.add(where, problem)
         elif spec is not None and target is not None:
-            differs = _same_format(spec, target)
+            differs = same_format(spec, target)
             if differs:
                 self.add(where, differs)
 

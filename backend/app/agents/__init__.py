@@ -4,6 +4,7 @@ from app.agents.definition import ASSET_KINDS, AgentDefinition, answer_model, ch
 from app.agents.drafting import (
     RULES,
     AgentDraft,
+    DraftOutput,
     draft_agent,
     draft_request,
     offered_tools,
@@ -33,12 +34,13 @@ from app.agents.service import (
     switch_on,
     versions,
 )
-from app.agents.text import Value, fill, money_in, money_problems
+from app.agents.text import Value, fill, is_currency, money_in, money_problems
 
 __all__ = [
     "ASSET_KINDS",
     "RULES",
     "AgentDraft",
+    "DraftOutput",
     "draft_agent",
     "draft_request",
     "offered_tools",
@@ -58,6 +60,7 @@ __all__ = [
     "check_definition",
     "create_agent",
     "fill",
+    "is_currency",
     "first_request",
     "get_version",
     "list_agents",
