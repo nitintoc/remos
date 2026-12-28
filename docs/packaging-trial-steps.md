@@ -7,6 +7,10 @@ For the person running the M0 trial. Write each result in the table in `docs/pac
 - A Windows 11 PC, or a Windows 11 virtual machine (see "Testing in a virtual machine" below).
   64-bit, at least 8 GB memory (16 GB better), 30 GB free on drive C:, and an account with
   administrator rights.
+- No other WSL distribution that runs Docker (for example Docker inside an Ubuntu distribution).
+  All WSL distributions share one network: when the other Docker starts, Rem Foundry's containers
+  can lose their connection to each other and the app stops answering until Rem Foundry restarts
+  (decision 0028). Docker Desktop was not checked.
 - A USB drive (8 GB or more) with both files from `dist\`, side by side:
   `RemFoundrySetup-0.1.0-m1b.exe` and `RemFoundrySetup-0.1.0-m1b-1.bin` (M1 version).
 - A phone to take photos of anything unexpected, and a clock to note times.

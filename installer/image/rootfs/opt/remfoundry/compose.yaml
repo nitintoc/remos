@@ -120,7 +120,7 @@ services:
 
   local-ai:                 # only with a model file: start.sh adds --profile ai
     profiles: ["ai"]
-    image: ghcr.io/ggml-org/llama.cpp:server
+    image: ghcr.io/ggml-org/llama.cpp:server-b13719   # pinned in build-image.sh
     restart: unless-stopped
     # As tested in the model comparison (decision 0019): image understanding (mmproj),
     # 8192 tokens of context, reasoning off.

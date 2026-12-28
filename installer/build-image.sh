@@ -20,7 +20,12 @@ dist="$root/dist"
 rm -rf "$work"; mkdir -p "$work/images" "$dist"
 echo "$version" > "$work/VERSION"
 
-third_party=(postgres:18.7-trixie ghcr.io/ggml-org/llama.cpp:server axllent/mailpit:v1.35.1)
+# The local AI program, pinned to one build by its digest (b13719, shipped in 0.2.0-m2 and tested
+# on the new laptop): the upstream tag "server" moves with every build. Saved under its own tag,
+# which the installed package starts without looking online.
+local_ai=ghcr.io/ggml-org/llama.cpp@sha256:39d531ef01cf30b251ab62fcab590bd8476e8a47f03f371ac6b0830859759365
+local_ai_tag=ghcr.io/ggml-org/llama.cpp:server-b13719
+third_party=(postgres:18.7-trixie "$local_ai" axllent/mailpit:v1.35.1)
 
 echo "== containers"
 docker build -f installer/containers/api.Dockerfile -t "remfoundry/api:$version" .
@@ -38,6 +43,7 @@ pull() {  # downloads can drop on some networks: try a few times
 base=(debian:trixie node:26.14.0-trixie-slim ghcr.io/astral-sh/uv:0.14.0 python:3.12-slim-trixie)
 # Base images are pulled by name too, so their exact digests can be recorded below.
 for img in "${third_party[@]}" "${base[@]}"; do pull "$img"; done
+docker tag "$local_ai" "$local_ai_tag"
 
 echo "== saving container images"
 docker save -o "$work/images/api.tar" "remfoundry/api:$version"
@@ -46,7 +52,7 @@ docker save -o "$work/images/sandbox-runner.tar" "remfoundry/sandbox-runner:$ver
 docker save -o "$work/images/sandbox-python.tar" "remfoundry/sandbox-python:$version"
 docker save -o "$work/images/doc-reader.tar" "remfoundry/doc-reader:$version"
 docker save -o "$work/images/postgres.tar" "${third_party[0]}"
-docker save -o "$work/images/local-ai.tar" "${third_party[1]}"
+docker save -o "$work/images/local-ai.tar" "$local_ai_tag"
 docker save -o "$work/images/mailpit.tar" "${third_party[2]}"   # test mailbox, M3 only (M4 removes it)
 
 echo "== WSL image"

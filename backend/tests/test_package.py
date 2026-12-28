@@ -108,3 +108,21 @@ def test_files_that_run_inside_linux_have_linux_line_endings() -> None:
         and b"\r" in p.read_bytes()
     ]
     assert found == [], found
+
+
+LOCAL_AI_DIGEST = "sha256:39d531ef01cf30b251ab62fcab590bd8476e8a47f03f371ac6b0830859759365"
+
+
+def test_the_local_ai_program_is_pinned_to_the_build_that_was_tested() -> None:
+    """M3 step 8: the tag "server" moves with every upstream build, so each package build could
+    pick up a different AI program without anyone noticing. The build downloads one exact build
+    (b13719, shipped in 0.2.0-m2 and tested on the new laptop) by its digest and saves it under
+    its own tag; the installed package starts that tag and never looks online."""
+    build = (REPO / "installer/build-image.sh").read_text("utf-8")
+    assert f"ghcr.io/ggml-org/llama.cpp@{LOCAL_AI_DIGEST}" in build
+    assert "ghcr.io/ggml-org/llama.cpp:server-b13719" in build
+    assert "llama.cpp:server " not in build and "llama.cpp:server)" not in build
+    package = services(PACKAGE / "compose.yaml")["local-ai"]
+    assert re.search(r"\n    image: ghcr\.io/ggml-org/llama\.cpp:server-b13719[ \n]", package)
+    dev = services(REPO / "deploy/dev/compose.yaml")["local-ai"]
+    assert f"\n    image: ghcr.io/ggml-org/llama.cpp@{LOCAL_AI_DIGEST} " in dev  # the same build
