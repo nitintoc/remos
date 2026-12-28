@@ -101,9 +101,9 @@ class ProviderUnavailable(Exception):  # noqa: N818 - reads as a state
 
 
 class ProviderRefused(Exception):  # noqa: N818 - reads as a state
-    """The provider answered, but not with an answer: a rejected key, no credit, too many
-    requests, or a refusal. Only a code from AI_ERRORS: never the provider's message, which may
-    quote the request."""
+    """The provider gave no answer it could: a rejected key, no credit, too many requests, a
+    refusal, or (on this computer) more time than the limit. Only a code from AI_ERRORS: never
+    the provider's message, which may quote the request."""
 
     def __init__(self, code: str) -> None:
         super().__init__(code)
@@ -118,6 +118,7 @@ AI_ERRORS = {
     "ai_unavailable": 503,
     "ai_invalid_output": 502,
     "ai_failed": 502,
+    "ai_too_slow": 504,
     # outside providers (step 8)
     "ai_key_missing": 409,
     "ai_key_rejected": 502,

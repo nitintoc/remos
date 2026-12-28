@@ -22,6 +22,8 @@ export type BuilderStart = {
   name: string;
   definition: WorkflowDefinition;
   saved: { id: string; lineageId: string; version: number; activeVersion: number | null } | null;
+  // Shown under the title, for example when the AI could not draft the workflow.
+  notice?: string;
 };
 
 function who(step: WorkflowStep, catalog: WorkflowCatalog): string {
@@ -168,6 +170,7 @@ export function Builder({ start, catalog, onBack }: { start: BuilderStart; catal
         <h1 style={{ margin: 0 }}>{start.saved ? name || start.name : b.newTitle}</h1>
         <button type="button" className="btn btn-link" onClick={onBack}>{b.cancel}</button>
       </div>
+      {start.notice && <p role="status" style={{ margin: 0, maxWidth: 640 }}>{start.notice}</p>}
 
       <div style={{ display: "flex", flexWrap: "wrap", gap: 16 }}>
         <label className="field" style={{ flex: "2 1 260px" }}>

@@ -4,13 +4,15 @@ versions, switch on and off. Every role may build workflows, as with tools and a
 from typing import Annotated, Any
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 
-from app import workflows
+from app import ai, workflows
+from app.api.ai_routes import CLIENT_GONE, cancel_on_disconnect
 from app.api.deps import current_principal
 from app.core.actors import person_actor
 from app.core.db import org_transaction
+from app.core.errors import InvalidInput
 from app.core.permissions import Principal
 
 router = APIRouter(prefix="/api/workflows")
@@ -92,6 +94,36 @@ def catalog(p: Signed) -> dict[str, Any]:
         "asset_fields": {k: _fields(v.values()) for k, v in cat.asset_fields.items()},
         "email_connected": cat.email_connected,
     }
+
+
+class WorkflowDescribeIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    description: str = Field(max_length=4000)
+    # The AI the person picked; None is the shop's default. One not added is refused (SPEC 8.1).
+    provider: str | None = Field(default=None, max_length=40)
+
+
+@router.post("/draft/ai", response_model=None)
+async def ai_draft(
+    body: WorkflowDescribeIn, request: Request, p: Signed
+) -> dict[str, Any] | Response:
+    """AI drafts a workflow from a description (SPEC 6.4). Nothing is saved or switched on: the
+    person creates each new agent and tool, then saves the workflow in the builder."""
+    description = body.description.strip()
+    if not description:
+        raise InvalidInput([("description", "required")])
+    with org_transaction(p.org_id, p.user_id) as conn:
+        settings = ai.load(conn)
+        ctx = workflows.draft_context(conn)
+    result = await cancel_on_disconnect(
+        request,
+        workflows.draft_workflow(
+            request.app.state.ai, settings, p.org_id, description, ctx, body.provider
+        ),
+    )
+    if result is None:
+        return Response(status_code=CLIENT_GONE)
+    return result
 
 
 @router.post("/check")

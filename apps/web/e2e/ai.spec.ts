@@ -61,7 +61,7 @@ test("the owner switches drawings inside and outside", async ({ page }) => {
   await expect(sw).toBeChecked(); // a new shop keeps drawings inside
   await sw.uncheck();
   await expect(page.getByText("Saved.")).toBeVisible();
-  await expect(page.getByText(/^Off\. Drawings may go/)).toBeVisible();
+  await expect(page.getByText(/^Off\. Drawings, CAD files and document text may go to an outside AI provider/)).toBeVisible();
   await page.reload();
   await expect(sw).not.toBeChecked();
   await sw.check();

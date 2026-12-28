@@ -2,8 +2,10 @@
 
 // The agent form (section 11.4): name, job, tools, what it may see, results, when to ask and
 // which AI. Saving creates a version that is off. The server checks everything again and says
-// which field is wrong; an agent can never give back a price (rule 6).
-import { useState } from "react";
+// which field is wrong; an agent can never give back a price (rule 6). A new agent can be
+// described in words: the AI fills in the fields and nothing is saved until the person saves.
+import { useEffect, useRef, useState } from "react";
+import { Blob } from "@/components/Blob";
 import { ApiError, api, type AgentAsk, type AgentDefinition, type AgentOptions, type FieldError, type SavedAgent } from "@/lib/api";
 import { errorText, messages } from "@/lib/i18n";
 import { KINDS, RowsEditor, emptyRow, rowFrom, toField, type Kind, type Row } from "../tools/ToolEditor";
@@ -63,9 +65,41 @@ export function AgentForm({ start, options, onSaved, onCancel }: {
   const [provider, setProvider] = useState(d?.provider ?? "");
   const [saving, setSaving] = useState(false);
   const [problems, setProblems] = useState<string[]>([]);
+  const [describe, setDescribe] = useState("");
+  const [filling, setFilling] = useState(false);
+  const [fillNote, setFillNote] = useState<{ text: string; bad: boolean } | null>(null);
+  const abort = useRef<AbortController | null>(null);
+  useEffect(() => () => abort.current?.abort(), []);
   const aiName = (p: string) => (p === "local" ? t.outside.thisComputer : (t.outside.names[p] ?? p));
   const toggle = (list: string[], value: string, set: (v: string[]) => void) =>
     set(list.includes(value) ? list.filter((v) => v !== value) : [...list, value]);
+
+  async function fill() {
+    const text = describe.trim();
+    if (!text) { setFillNote({ text: f.describeFirst, bad: true }); return; }
+    setFillNote(null);
+    setFilling(true);
+    const controller = new AbortController();
+    abort.current = controller;
+    try {
+      const r = await api<{ definition: AgentDefinition }>("/agents/draft/ai", { method: "POST", body: { description: text }, signal: controller.signal });
+      const x = r.definition;
+      setName(x.name);
+      setJob(x.job);
+      setToolIds(x.tools);
+      setKinds(x.asset_kinds);
+      setOutputs(x.outputs.map(rowFrom));
+      setAsk(x.ask);
+      setProvider(x.provider ?? "");
+      setProblems([]);
+      setFillNote({ text: f.filled, bad: false });
+    } catch (err) {
+      const code = err instanceof ApiError ? err.code : "unknown";
+      if (abort.current === controller) setFillNote({ text: code === "cancelled" ? messages().tools.cancelled : errorText(code), bad: true });
+    } finally {
+      if (abort.current === controller) setFilling(false);
+    }
+  }
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
@@ -101,6 +135,26 @@ export function AgentForm({ start, options, onSaved, onCancel }: {
         <h1>{start.lineageId ? f.editTitle(d?.name ?? "", (start.baseVersion ?? 0) + 1) : f.newTitle}</h1>
         {start.lineageId && <p className="quiet" style={{ margin: 0 }}>{f.editLead}</p>}
       </div>
+
+      {!start.lineageId && (
+        <div className="panel" style={{ padding: 20, display: "flex", flexDirection: "column", gap: 12 }}>
+          <label htmlFor="agent-describe" style={{ fontSize: 20 }}>{f.describe}</label>
+          <textarea id="agent-describe" className="input" rows={3} value={describe} maxLength={2000} disabled={filling}
+            placeholder={f.describePlaceholder} onChange={(e) => setDescribe(e.target.value)} style={{ resize: "vertical", paddingTop: 10 }} />
+          {filling ? (
+            <div role="status" style={{ display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" }}>
+              <Blob size={56} cells={13} energy={1} />
+              <span className="quiet" style={{ flex: "1 1 220px" }}>{f.filling}</span>
+              <button type="button" className="btn btn-outline" onClick={() => abort.current?.abort()}>{f.stop}</button>
+            </div>
+          ) : (
+            <div style={{ display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" }}>
+              <button type="button" className="btn btn-outline" onClick={() => void fill()}>{f.fill}</button>
+              {fillNote && <span role={fillNote.bad ? "alert" : "status"} className={fillNote.bad ? "error" : "quiet"}>{fillNote.text}</span>}
+            </div>
+          )}
+        </div>
+      )}
 
       <label className="field">
         <span>{f.name}</span>

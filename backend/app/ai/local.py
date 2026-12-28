@@ -9,7 +9,7 @@ from typing import Any
 
 import httpx
 
-from app.ai.types import AiRequest, ProviderReply, ProviderUnavailable
+from app.ai.types import AiRequest, ProviderRefused, ProviderReply, ProviderUnavailable
 
 
 class LocalProvider:
@@ -52,6 +52,9 @@ class LocalProvider:
                 r = await client.post("/v1/chat/completions", json=_body(request))
         except (httpx.ConnectError, httpx.ConnectTimeout) as exc:
             raise ProviderUnavailable from exc
+        except httpx.TimeoutException:
+            # Running, but slower than the limit on this processor: not an error in the AI.
+            raise ProviderRefused("ai_too_slow") from None
         if r.status_code == 503:  # still loading the model
             raise ProviderUnavailable
         if r.status_code != 200:

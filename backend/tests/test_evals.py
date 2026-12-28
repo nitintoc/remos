@@ -14,7 +14,7 @@ from uuid import uuid4
 import pytest
 from pydantic import BaseModel
 
-from app import agents, ai
+from app import agents, ai, workflows
 from app.assets import reading, suggesting
 from app.tools import drafting
 from evals import cases as ev
@@ -143,6 +143,37 @@ def test_an_agent_that_writes_its_own_price_fails_the_must_rule() -> None:
     assert not rules["no_own_price"] and not rules["uses_placeholder"]
 
 
+MINUTES_AGENT: dict[str, Any] = {
+    "name": "Minutes estimator",
+    "job": "Estimate the machining minutes per part from the request and pick the machine.",
+    "outputs": [
+        {"name": "minutes", "label": "Minutes per part", "type": "number", "unit": "min"},
+        {"name": "machine", "label": "Machine", "type": "asset", "kind": "machine"},
+    ],
+    "asset_kinds": ["machine"],
+}
+
+
+def _in(name: str, **source: Any) -> dict[str, Any]:
+    return {"name": name, **source}
+
+
+QUOTE_WORKFLOW: dict[str, Any] = {
+    "name": "Quotes",
+    "new_agents": [{"ref": "minutes", **MINUTES_AGENT}],
+    "steps": [
+        {"key": "a1", "op": 10, "name": "Estimate the minutes", "type": "agent",
+         "uses": "new:minutes", "in": [_in("message", **{"from": "trigger.text"})],
+         "context": ["machine"]},
+        {"key": "a2", "op": 20, "name": "Work out the price", "type": "tool", "uses": ev.PRICE_TOOL,
+         "in": [_in("minutes", **{"from": "a1.minutes"}), _in("rate", value=90)], "ask": "never"},
+        {"key": "a3", "op": 30, "name": "Send the quote", "type": "action", "uses": "send_email",
+         "in": [_in("to", **{"from": "trigger.sender"}), _in("subject", person="Subject"),
+                _in("body", person="Quote text")], "ask": "always"},
+    ],
+}  # fmt: skip
+
+
 def good_answer(case: ev.Case) -> BaseModel:
     lang = case.language
     if case.use == "ai_test":
@@ -159,6 +190,10 @@ def good_answer(case: ev.Case) -> BaseModel:
         return GOOD_FACTS[lang]
     if case.use == "agent_run":
         return agent_answer(lang)
+    if case.use == "agent_draft":
+        return agents.AgentDraft.model_validate(MINUTES_AGENT)
+    if case.use == "workflow_draft":
+        return workflows.WorkflowDraft.model_validate(QUOTE_WORKFLOW)
     if case.use == "drawing_image":
         d = ev.DRAWINGS[0 if lang == "en" else 1]
         return ev.DrawingFacts(
@@ -381,3 +416,16 @@ def test_outside_providers_are_shown_but_never_chosen_for_the_package() -> None:
     assert chosen is None and "person decides" in why
     text = report(lines, {})
     assert "| Cloud |" in text and "| Local |" in text
+
+
+def test_a_draft_that_breaks_the_builders_rules_fails_them() -> None:
+    priced = {**MINUTES_AGENT, "outputs": [{"name": "price", "label": "Price", "type": "number",
+                                            "unit": "EUR"}]}  # fmt: skip
+    rules = check(BY_ID["agent_draft_en"], agents.AgentDraft.model_validate(priced), StandIn())
+    assert not rules["holds"] and not rules["minutes"]
+
+    steps = [dict(s) for s in QUOTE_WORKFLOW["steps"]]
+    steps[2] = {**steps[2], "in": [_in("to", **{"from": "a1.minutes"}), *steps[2]["in"][1:]]}
+    wrong = workflows.WorkflowDraft.model_validate({**QUOTE_WORKFLOW, "steps": steps})
+    rules = check(BY_ID["workflow_draft_en"], wrong, StandIn())
+    assert not rules["holds"] and not rules["sends_to_sender"] and not rules["uses_price_tool"]

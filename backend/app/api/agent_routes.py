@@ -8,11 +8,12 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 
-from app import agents, ai
+from app import agents, ai, tools
 from app.api.ai_routes import CLIENT_GONE, cancel_on_disconnect
 from app.api.deps import current_principal
 from app.core.actors import person_actor
 from app.core.db import org_transaction
+from app.core.errors import InvalidInput
 from app.core.permissions import Principal
 
 router = APIRouter(prefix="/api/agents")
@@ -139,3 +140,28 @@ async def try_agent(
         "provider": result.provider,
         "model": result.model,
     }
+
+
+class AgentDescribeIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    description: str = Field(max_length=4000)
+
+
+@router.post("/draft/ai", response_model=None)
+async def ai_draft(body: AgentDescribeIn, request: Request, p: Signed) -> dict[str, Any] | Response:
+    """AI fills in the agent form from a description. Not saved: the person checks the form and
+    presses Save, which runs every check again."""
+    description = body.description.strip()
+    if not description:
+        raise InvalidInput([("description", "required")])
+    with org_transaction(p.org_id, p.user_id) as conn:
+        settings = ai.load(conn)
+        offered = agents.offered_tools(conn)
+        every = {t["lineage_id"] for t in tools.list_tools(conn)}
+    result = await cancel_on_disconnect(
+        request,
+        agents.draft_agent(request.app.state.ai, settings, p.org_id, description, offered, every),
+    )
+    if result is None:
+        return Response(status_code=CLIENT_GONE)
+    return {"definition": result}

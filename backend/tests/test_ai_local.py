@@ -14,7 +14,14 @@ import httpx
 import pytest
 from pydantic import BaseModel
 
-from app.ai import AiRequest, ContentPart, Label, LocalProvider, ProviderUnavailable
+from app.ai import (
+    AiRequest,
+    ContentPart,
+    Label,
+    LocalProvider,
+    ProviderRefused,
+    ProviderUnavailable,
+)
 
 PNG = base64.b64encode(b"\x89PNG\r\n\x1a\nfake").decode()
 
@@ -118,6 +125,18 @@ def test_a_server_that_is_not_running_is_unavailable() -> None:
         asyncio.run(provider(refuse).complete(request()))
     with pytest.raises(ProviderUnavailable):
         asyncio.run(provider(lambda _: httpx.Response(503)).complete(request()))
+
+
+def test_an_answer_that_takes_too_long_says_so() -> None:
+    """A model on a slow processor can run past the time limit (M3 step 7: a workflow draft took
+    about nine minutes). That is not an error in the AI, so it gets its own code."""
+
+    def slow(req: httpx.Request) -> httpx.Response:
+        raise httpx.ReadTimeout("timed out", request=req)
+
+    with pytest.raises(ProviderRefused) as err:
+        asyncio.run(provider(slow).complete(request()))
+    assert err.value.code == "ai_too_slow"
 
 
 def test_status() -> None:

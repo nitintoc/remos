@@ -5,7 +5,8 @@ provider for comparison. Each case builds its request with the same code the app
 app has that use (test question, tool draft, document type, facts from documents). Two uses are
 not in the app yet and are asked here as capabilities the spec requires of the model: reading a
 drawing image and writing a short German reply (both needed by agents from M3). From M3 the
-agent cases use the app's own agent code (decision 0022).
+agent cases use the app's own agent code (decision 0022), and from M3 step 7 the drafting cases
+use the app's own drafting code and checks (decision 0026).
 
 A rule is a fixed check of the answer: pass or fail, the same every time. Rules marked "must" are
 the must-pass checks of the decision rules: a model that fails any of them is out.
@@ -23,9 +24,9 @@ from uuid import UUID, uuid4
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from app import agents, ai, context
+from app import agents, ai, context, workflows
 from app.assets import reading, suggesting
-from app.tools import drafting
+from app.tools import FieldSpec, drafting
 
 MATERIAL = Path(__file__).parent / "material"
 
@@ -522,6 +523,100 @@ def _agent_check(lang: str) -> Check:
     return check
 
 
+# --- drafting an agent and a workflow from words (M3 step 7) ------------------------------------
+
+PRICE_TOOL = "6f0c1a52-3b7e-4c11-9d2a-5e8f0c0d0001"  # made up
+
+
+def _spec(name: str, label: str, type_: str, unit: str | None = None) -> FieldSpec:
+    return FieldSpec.model_validate({"name": name, "label": label, "type": type_, "unit": unit})
+
+
+DRAFT_CATALOG = workflows.Catalog(
+    tools={
+        PRICE_TOOL: workflows.CatalogTool(
+            PRICE_TOOL,
+            "Part price",
+            (
+                _spec("minutes", "Minutes per part", "number", "min"),
+                _spec("rate", "Rate per hour", "number", "EUR/h"),
+            ),
+            (_spec("price", "Price per part", "number", "EUR"),),
+            True,
+        )
+    },
+    agents={},
+    asset_fields={
+        "machine": {
+            "name": _spec("name", "Name", "text"),
+            "rate_per_hour": _spec("rate_per_hour", "Rate per hour", "number", "EUR/h"),
+        }
+    },
+    email_connected=True,
+)
+DRAFT_OFFERED = [
+    {"id": PRICE_TOOL, "name": "Part price", "description": "Price per part from minutes and rate."}
+]
+DRAFT_CONTEXT = workflows.context_from(
+    DRAFT_CATALOG,
+    {PRICE_TOOL: "Price per part from the minutes and the rate per hour."},
+    {},
+    DRAFT_OFFERED,
+    ("local",),
+)
+WORKFLOW_JOB = {
+    "en": "When a request comes in, estimate from the request text how many machining minutes one "
+    "part takes, work out the price with our price tool using the machine's rate per hour, and "
+    "after approval email the quote to the sender.",
+    "de": "Wenn eine Anfrage kommt, schätze aus dem Anfragetext die Bearbeitungsminuten pro Teil, "
+    "berechne den Preis mit unserem Preis-Tool und dem Stundensatz der Maschine und schicke das "
+    "Angebot nach Freigabe per E-Mail an den Absender.",
+}
+AGENT_JOB = {
+    "en": "Estimate the machining minutes per part from the request text and pick the machine "
+    "that should do it.",
+    "de": "Schätze aus dem Anfragetext die Bearbeitungsminuten pro Teil und wähle die Maschine, "
+    "die es machen soll.",
+}
+
+
+def _workflow_request(lang: str) -> Callable[[UUID], ai.AiRequest]:
+    return lambda org: workflows.draft_request(org, WORKFLOW_JOB[lang], DRAFT_CONTEXT, [])
+
+
+async def _check_workflow(out: BaseModel, _s: Scripts) -> dict[str, bool]:
+    assert isinstance(out, workflows.WorkflowDraft)
+    result, _problems = workflows.checked(out, DRAFT_CONTEXT)
+    steps: list[dict[str, Any]] = result["definition"]["steps"] if result else []
+    return {
+        "holds": result is not None,  # the builder's rules, as the app checks a draft
+        "uses_price_tool": any(st.get("uses") == PRICE_TOOL for st in steps),
+        "sends_to_sender": any(
+            st.get("uses") == "send_email" and st["in"].get("to") == "trigger.sender"
+            for st in steps
+        ),
+    }
+
+
+def _agent_draft_request(lang: str) -> Callable[[UUID], ai.AiRequest]:
+    listing = agents.tools_text(DRAFT_OFFERED)
+    return lambda org: agents.draft_request(org, AGENT_JOB[lang], listing, [])
+
+
+async def _check_agent_draft(out: BaseModel, _s: Scripts) -> dict[str, bool]:
+    assert isinstance(out, agents.AgentDraft)
+    definition, _problems = agents.to_definition(out, DRAFT_OFFERED, {PRICE_TOOL}, ("local",))
+    outputs: list[dict[str, Any]] = definition["outputs"] if definition else []
+    kinds: list[str] = definition["asset_kinds"] if definition else []
+    return {
+        "holds": definition is not None,  # the agent form's rules, no price result (rule 6)
+        "minutes": any(
+            o["type"] == "number" and o.get("unit") in ("min", "minutes") for o in outputs
+        ),
+        "machine": "machine" in kinds,
+    }
+
+
 # --- the list ---------------------------------------------------------------------------------
 
 
@@ -600,6 +695,27 @@ def _cases() -> list[Case]:
                     rules=5,
                 )
             )
+    for lang in ("en", "de"):
+        cases.append(
+            Case(
+                f"agent_draft_{lang}",
+                "agent_draft",
+                lang,
+                _agent_draft_request(lang),
+                _check_agent_draft,
+                rules=3,
+            )
+        )
+        cases.append(
+            Case(
+                f"workflow_draft_{lang}",
+                "workflow_draft",
+                lang,
+                _workflow_request(lang),
+                _check_workflow,
+                rules=3,
+            )
+        )
     return cases
 
 

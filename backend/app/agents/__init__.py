@@ -1,6 +1,16 @@
 """agents module (SPEC 6.2, 8.3). Other modules use only what is exported here."""
 
 from app.agents.definition import ASSET_KINDS, AgentDefinition, answer_model, check_definition
+from app.agents.drafting import (
+    RULES,
+    AgentDraft,
+    draft_agent,
+    draft_request,
+    offered_tools,
+    problems_text,
+    to_definition,
+    tools_text,
+)
 from app.agents.running import (
     AgentResult,
     AgentVersion,
@@ -27,6 +37,14 @@ from app.agents.text import Value, fill, money_in, money_problems
 
 __all__ = [
     "ASSET_KINDS",
+    "RULES",
+    "AgentDraft",
+    "draft_agent",
+    "draft_request",
+    "offered_tools",
+    "problems_text",
+    "to_definition",
+    "tools_text",
     "AgentDefinition",
     "AgentResult",
     "AgentVersion",

@@ -2,15 +2,18 @@
 
 // "Create tool" (section 9.4, 11.4): two ways, Use AI or a Python script, ending on the same
 // editor. While AI drafts, the blob works and Cancel aborts the request (the server stops AI).
+// A workflow draft opens it with the description of the tool it needs already filled in.
 import { useEffect, useRef, useState } from "react";
 import { Blob } from "@/components/Blob";
 import { ApiError, api, type ScriptRead, type ToolDraft } from "@/lib/api";
 import { errorText, messages } from "@/lib/i18n";
 import { PYTHON_START, rowFrom, type EditorStart } from "./ToolEditor";
 
-export function CreateTool({ onStart, onBack }: { onStart: (start: EditorStart) => void; onBack: () => void }) {
+export function CreateTool({ onStart, onBack, initialDescription = "" }: {
+  onStart: (start: EditorStart) => void; onBack: () => void; initialDescription?: string;
+}) {
   const t = messages().tools;
-  const [describe, setDescribe] = useState("");
+  const [describe, setDescribe] = useState(initialDescription);
   const [error, setError] = useState("");
   const [pyError, setPyError] = useState("");
   const [working, setWorking] = useState(false);

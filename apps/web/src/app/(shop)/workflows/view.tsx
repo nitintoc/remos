@@ -1,14 +1,28 @@
 "use client";
 
 // Workflows (section 11.4): starts empty with "No workflows yet. Describe a job, or build one step
-// by step." Describing a job (AI drafting) comes in M3 step 7. A workflow that is on starts with a
-// request entered here; its runs are listed under it.
+// by step." Describing a job asks the AI for a draft (SPEC 6.4); the draft stays in this browser
+// tab until the person opens it in the builder, and nothing is made before they confirm each new
+// agent and tool. Home's "Create" hands its text over the same way. A workflow that is on starts
+// with a request entered here; its runs are listed under it.
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Blob } from "@/components/Blob";
 import { LoadError, Loading } from "@/components/States";
-import { ApiError, api, type RunSummary, type WorkflowCatalog, type WorkflowSummary, type WorkflowVersionDetail } from "@/lib/api";
+import {
+  ApiError,
+  api,
+  type AgentOptions,
+  type RunSummary,
+  type WorkflowCatalog,
+  type WorkflowDraft,
+  type WorkflowSummary,
+  type WorkflowVersionDetail,
+} from "@/lib/api";
 import { errorText, messages } from "@/lib/i18n";
 import { Builder, type BuilderStart } from "./Builder";
+import { DraftReview, withMade, type StoredDraft } from "./DraftReview";
+import { DESCRIBE_KEY } from "./handover";
 import { StartRun } from "./StartRun";
 
 function RunsList({ lineageId }: { lineageId: string }) {
@@ -69,27 +83,113 @@ function WorkflowRow({ item, onEdit }: { item: WorkflowSummary; onEdit: (w: Work
   );
 }
 
+const DRAFT_KEY = "rf.workflowDraft";
+
+function readStored(): StoredDraft | null {
+  try {
+    const raw = sessionStorage.getItem(DRAFT_KEY);
+    return raw ? (JSON.parse(raw) as StoredDraft) : null;
+  } catch {
+    return null;
+  }
+}
+
+const aiName = (p: string) => {
+  const o = messages().outside;
+  return p === "local" ? o.thisComputer : (o.names[p] ?? p);
+};
+
+const empty = (): WorkflowDraft["definition"] => ({ schema: 1, trigger: { type: "request" }, steps: [] });
+
 export default function WorkflowsPage() {
   const t = messages().workflows;
+  const w = t.describe;
   const [items, setItems] = useState<WorkflowSummary[] | null>(null);
   const [catalog, setCatalog] = useState<WorkflowCatalog | null>(null);
   const [error, setError] = useState("");
   const [open, setOpen] = useState<BuilderStart | null>(null);
+  const [describe, setDescribe] = useState("");
+  const [drafting, setDrafting] = useState(false);
+  const [describeNote, setDescribeNote] = useState("");
+  const [stored, setStored] = useState<StoredDraft | null>(null);
+  // Which AI drafts: "" is the shop's default. Never switched without the person (SPEC 8.1).
+  const [ais, setAis] = useState<{ providers: string[]; fallback: string }>({ providers: [], fallback: "local" });
+  const [aiChoice, setAiChoice] = useState("");
+  const abort = useRef<AbortController | null>(null);
+  useEffect(() => () => abort.current?.abort(), []);
+
+  function keep(next: StoredDraft | null) {
+    setStored(next);
+    if (next) sessionStorage.setItem(DRAFT_KEY, JSON.stringify(next));
+    else sessionStorage.removeItem(DRAFT_KEY);
+  }
+
+  const startDraft = useCallback(async (text: string, provider: string) => {
+    setDescribeNote("");
+    setDrafting(true);
+    const controller = new AbortController();
+    abort.current = controller;
+    try {
+      const draft = await api<WorkflowDraft>("/workflows/draft/ai", { method: "POST", body: { description: text, provider: provider || null }, signal: controller.signal });
+      const next = { draft, made: {} };
+      sessionStorage.setItem(DRAFT_KEY, JSON.stringify(next));
+      setStored(next);
+    } catch (err) {
+      if (abort.current !== controller) return;
+      const code = err instanceof ApiError ? err.code : "unknown";
+      if (code === "cancelled") setDescribeNote(w.cancelled);
+      else if (code === "workflow_draft_invalid" || code.startsWith("ai_")) {
+        // The AI is off or could not draft one that holds: the person builds it by hand.
+        const notice = code === "workflow_draft_invalid" ? w.invalid : code === "ai_too_slow" ? w.tooSlow : errorText(code);
+        setOpen({ name: "", definition: empty(), saved: null, notice });
+      } else setDescribeNote(errorText(code));
+    } finally {
+      if (abort.current === controller) setDrafting(false);
+    }
+  }, [w]);
 
   const load = useCallback(
     () =>
-      Promise.all([api<{ items: WorkflowSummary[] }>("/workflows"), api<WorkflowCatalog>("/workflows/catalog")]).then(
-        ([list, cat]) => {
+      Promise.all([
+        api<{ items: WorkflowSummary[] }>("/workflows"),
+        api<WorkflowCatalog>("/workflows/catalog"),
+        api<AgentOptions>("/agents/options"),
+      ]).then(
+        ([list, cat, options]) => {
           setItems(list.items);
           setCatalog(cat);
+          setAis({ providers: options.providers, fallback: options.default_provider });
+          setStored(readStored());
+          // Text handed over from Home's "Create".
+          const handed = sessionStorage.getItem(DESCRIBE_KEY);
+          if (handed) {
+            sessionStorage.removeItem(DESCRIBE_KEY);
+            setDescribe(handed);
+            void startDraft(handed, "");
+          }
         },
         (err: unknown) => setError(errorText(err instanceof ApiError ? err.code : "unknown")),
       ),
-    [],
+    [startDraft],
   );
   useEffect(() => {
     void load();
   }, [load]);
+
+  function submitDescribe(e: React.FormEvent) {
+    e.preventDefault();
+    const text = describe.trim();
+    if (!text) { setDescribeNote(w.describeFirst); return; }
+    void startDraft(text, aiChoice);
+  }
+
+  async function openDraft(s: StoredDraft) {
+    const definition = withMade(s);
+    keep(null);
+    await load();
+    setOpen({ name: s.draft.name, definition, saved: null });
+    window.scrollTo(0, 0);
+  }
 
   async function edit(item: WorkflowSummary) {
     try {
@@ -109,14 +209,49 @@ export default function WorkflowsPage() {
   if (error) return <LoadError message={error} onRetry={() => { setError(""); void load(); }} />;
   if (!items || !catalog) return <Loading />;
   if (open) return <Builder start={open} catalog={catalog} onBack={() => void back()} />;
+  if (drafting) {
+    return (
+      <div role="status" className="appear" style={{ maxWidth: 760, paddingTop: 60, display: "flex", flexDirection: "column", gap: 26 }}>
+        <p style={{ margin: 0, fontSize: 32, lineHeight: 1.2, overflowWrap: "anywhere" }}>“{describe.trim()}”</p>
+        <div style={{ display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" }}>
+          <Blob size={96} cells={17} energy={1} />
+          <span className="quiet" style={{ fontSize: 18, flex: "1 1 240px" }}>{w.thinking}</span>
+        </div>
+        <div><button type="button" className="btn btn-outline" onClick={() => abort.current?.abort()}>{w.cancel}</button></div>
+      </div>
+    );
+  }
+  if (stored) {
+    return <DraftReview stored={stored} catalog={catalog} onChange={keep} onOpen={() => void openDraft(stored)} onDiscard={() => keep(null)} />;
+  }
 
-  const fresh: BuilderStart = { name: "", definition: { schema: 1, trigger: { type: "request" }, steps: [] }, saved: null };
+  const fresh: BuilderStart = { name: "", definition: empty(), saved: null };
   return (
     <div className="appear" style={{ display: "flex", flexDirection: "column", gap: 28, maxWidth: 900 }}>
       <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 16, justifyContent: "space-between" }}>
         <h1>{t.title}</h1>
-        <button type="button" className="btn btn-main" onClick={() => setOpen(fresh)}>{t.build}</button>
+        <button type="button" className="btn btn-outline" onClick={() => setOpen(fresh)}>{t.build}</button>
       </div>
+      <form onSubmit={submitDescribe} className="panel" style={{ padding: 24, display: "flex", flexDirection: "column", gap: 14 }}>
+        <label htmlFor="wf-describe" style={{ fontSize: 22 }}>{w.title}</label>
+        <textarea id="wf-describe" className="input" rows={3} value={describe} maxLength={4000}
+          placeholder={w.placeholder} onChange={(e) => setDescribe(e.target.value)}
+          style={{ fontSize: 18, resize: "vertical", paddingTop: 12 }} />
+        {ais.providers.length > 1 && (
+          <label className="field" style={{ maxWidth: 420 }}>
+            <span>{w.which}</span>
+            <select className="input" value={aiChoice} onChange={(e) => setAiChoice(e.target.value)}>
+              <option value="">{w.shopDefault(aiName(ais.fallback))}</option>
+              {ais.providers.map((p) => <option key={p} value={p}>{aiName(p)}</option>)}
+            </select>
+          </label>
+        )}
+        {(aiChoice || ais.fallback) !== "local" && <p className="quiet" style={{ margin: 0, maxWidth: 640 }}>{w.outside}</p>}
+        <div style={{ display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" }}>
+          <button type="submit" className="btn btn-main">{w.draft}</button>
+          {describeNote && <span role="alert" className="error">{describeNote}</span>}
+        </div>
+      </form>
       {items.length === 0 ? (
         <p style={{ margin: 0, fontSize: 20, maxWidth: 560 }}>{t.empty}</p>
       ) : (

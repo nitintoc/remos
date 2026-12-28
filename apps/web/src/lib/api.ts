@@ -290,6 +290,13 @@ export type AgentOptions = {
 };
 export type AgentVersionDetail = { id: string; lineage_id: string; version: number; definition: AgentDefinition; created_at: string };
 export type SavedAgent = { id: string; lineage_id: string; version: number };
+export type WorkflowDraft = {
+  name: string;
+  definition: WorkflowDefinition;
+  new_agents: { ref: string; definition: AgentDefinition }[];
+  new_tools: { ref: string; definition: ToolVersionDetail["definition"] }[];
+  problems: WorkflowProblem[];
+};
 export type AgentTryInput = { name: string; value: string | number | boolean; unit: string | null; from_document: boolean };
 export type AgentResult = {
   outputs: Record<string, unknown> | null;

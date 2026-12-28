@@ -19,6 +19,17 @@ class Use:
 USES: dict[str, Use] = {
     "ai_test": Use("The test question on this page", "A fixed question, no shop data", Label.SHOP),
     "tool_draft": Use("Writing a tool with AI", "The description you type", Label.SHOP),
+    "agent_draft": Use(
+        "Filling in an agent with AI",
+        "The description you type and the names of your tools",
+        Label.SHOP,
+    ),
+    "workflow_draft": Use(
+        "Drafting a workflow with AI",
+        "The description you type, and the names, jobs, inputs and outputs of your agents and "
+        "tools",
+        Label.SHOP,
+    ),
     "agent_run": Use(
         "Agents",
         "The agent's job, the shop data you let it see and the values of its step. Text from "

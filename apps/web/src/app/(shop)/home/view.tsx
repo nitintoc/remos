@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AiIntro } from "@/components/AiIntro";
 import { useSession } from "@/components/session";
@@ -8,10 +9,11 @@ import { messages } from "@/lib/i18n";
 import { Approvals } from "./Approvals";
 import { ActionsView, DecisionsView } from "./Record";
 import { OverviewView } from "./Overview";
+import { DESCRIBE_KEY } from "../workflows/handover";
 import styles from "./home.module.css";
 
 // Home (SPEC 11.4): the text field "What should run by itself?", then four views.
-// Drafting a workflow from the text arrives in M3 step 7, so the field says so instead of pretending.
+// "Create" opens Workflows, which drafts a workflow from the text (SPEC 6.4).
 const VIEWS = ["overview", "approvals", "decisions", "actions"] as const;
 type View = (typeof VIEWS)[number];
 const REFRESH_MS = 10000;
@@ -19,6 +21,7 @@ const REFRESH_MS = 10000;
 export default function Home() {
   const t = messages();
   const me = useSession();
+  const router = useRouter();
   const idea = me.shop_details?.biggest_time_loss.trim() ?? "";
   const [text, setText] = useState("");
   const [view, setView] = useState<View>("overview");
@@ -40,6 +43,13 @@ export default function Home() {
 
   const waiting = overview ? overview.approvals_waiting + overview.waiting_for_you : 0;
 
+  function create(e: React.FormEvent) {
+    e.preventDefault();
+    if (!text.trim()) return;
+    sessionStorage.setItem(DESCRIBE_KEY, text.trim());
+    router.push("/workflows");
+  }
+
   function onKey(e: React.KeyboardEvent, i: number) {
     const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
     const to = e.key === "Home" ? 0 : e.key === "End" ? VIEWS.length - 1 : (i + step + VIEWS.length) % VIEWS.length;
@@ -52,14 +62,13 @@ export default function Home() {
   return (
     <div className={`${styles.page} appear`}>
       <AiIntro />
-      <form onSubmit={(e) => e.preventDefault()} className={styles.prompt}>
+      <form onSubmit={create} className={styles.prompt}>
         <label htmlFor="cmd" className="h1">{t.home.prompt}</label>
         <div className={styles.bar}>
           <input id="cmd" type="text" autoComplete="off" value={text} onChange={(e) => setText(e.target.value)}
-            placeholder={t.home.promptHint} className={styles.cmd} aria-describedby="cmd-note" />
-          <button type="submit" className="btn btn-main" disabled>{t.home.create}</button>
+            placeholder={t.home.promptHint} className={styles.cmd} maxLength={4000} />
+          <button type="submit" className="btn btn-main" disabled={!text.trim()}>{t.home.create}</button>
         </div>
-        <p id="cmd-note" className="quiet" style={{ margin: 0 }}>{t.notBuilt.body("3 (step 7)")}</p>
         {idea && (
           <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
             <button type="button" className="chip" aria-pressed={text === idea} onClick={() => setText(idea)}

@@ -113,3 +113,14 @@ appear on Home and on the run's page. A run that seems stuck: check the worker's
 - The part picture is kept in the file store under `<shop>/derived/<sha256>.partview`. Deleting
   these files is safe; they are made again when needed.
 - The API and the worker do not reload code by themselves: restart both after backend changes.
+
+## Describing a job (M3 step 7, decision 0026)
+
+- Home's **Create** and **Describe a job** on Workflows ask the AI for a draft. On the local AI
+  this is slow (about 3 tokens a second on this processor): a draft takes about nine minutes and
+  runs past the 5-minute limit, so the builder opens empty with "took too long". That is the
+  intended way out, not a fault. With an outside AI added on the AI page, "Which AI drafts it"
+  appears on Workflows; Home's Create always uses the shop's choice.
+- A draft lives only in the browser tab until it is opened in the builder; closing the tab
+  throws it away. Nothing is created until the person saves each new agent and tool.
+- The AI never sees wages. If a draft keeps failing, check the AI page for which AI the shop uses.
