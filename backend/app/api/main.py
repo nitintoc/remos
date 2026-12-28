@@ -17,6 +17,7 @@ from app.api import (
     asset_routes,
     auth_routes,
     gate_routes,
+    home_routes,
     record_routes,
     run_routes,
     tool_routes,
@@ -124,6 +125,7 @@ def create_app() -> FastAPI:
     app.include_router(agent_routes.router)
     app.include_router(workflow_routes.router)
     app.include_router(run_routes.router)
+    app.include_router(home_routes.router)
     return app
 
 

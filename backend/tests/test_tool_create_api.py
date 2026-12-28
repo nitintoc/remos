@@ -66,9 +66,11 @@ class FakeSandbox:
 
     def __init__(self) -> None:
         self.codes: list[str] = []
+        self.calls: list[dict[str, Any]] = []
 
     async def run(self, code: str, inputs: dict[str, Any]) -> tools.ToolRun:
         self.codes.append(code)
+        self.calls.append({"code": code, "inputs": dict(inputs)})
         d = {k: float(v) for k, v in inputs.items()}
         each = (
             d["material"]

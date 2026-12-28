@@ -22,6 +22,7 @@ export function StartRun({ name, lineageId, mode, versionId, onCancel }: {
   const [sender, setSender] = useState("");
   const [subject, setSubject] = useState("");
   const [file, setFile] = useState<File | null>(null);
+  const [due, setDue] = useState("");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
   const [bad, setBad] = useState<Record<string, string>>({});
@@ -42,6 +43,8 @@ export function StartRun({ name, lineageId, mode, versionId, onCancel }: {
           mode,
           version_id: mode === "test" ? versionId : undefined,
           request: { text, sender: sender.trim() || null, subject, cad_file: cad },
+          // The end of the chosen day in this person's own time zone.
+          due_at: due ? new Date(`${due}T23:59:00`).toISOString() : undefined,
         },
       });
       router.push(`/runs/${runId.current}`);
@@ -83,9 +86,17 @@ export function StartRun({ name, lineageId, mode, versionId, onCancel }: {
           <input id={`${id}-subject`} className="input" maxLength={200} value={subject} onChange={(e) => setSubject(e.target.value)} />
         </div>
       </div>
-      <div className="field">
-        <label htmlFor={`${id}-file`}>{t.cadFile}</label>
-        <input id={`${id}-file`} type="file" accept=".step,.stp" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 16 }}>
+        <div className="field" style={{ flex: "1 1 240px" }}>
+          <label htmlFor={`${id}-file`}>{t.cadFile}</label>
+          <input id={`${id}-file`} type="file" accept=".step,.stp" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+        </div>
+        {mode === "live" && (
+          <div className="field" style={{ flex: "0 1 220px" }}>
+            <label htmlFor={`${id}-due`}>{t.dueDate}</label>
+            <input id={`${id}-due`} className="input" type="date" value={due} onChange={(e) => setDue(e.target.value)} />
+          </div>
+        )}
       </div>
       {problem && <p className="error" role="alert" style={{ margin: 0 }}>{problem}</p>}
       <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>

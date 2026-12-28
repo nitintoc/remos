@@ -221,17 +221,46 @@ export type RunStep = {
 };
 export type RunDetail = {
   id: string; mode: "live" | "test"; status: RunStatus; error_code: string | null; error_detail: string;
-  created_at: string; finished_at: string | null; replaces_run_id: string | null;
+  created_at: string; finished_at: string | null; replaces_run_id: string | null; due_at: string | null;
   workflow: { lineage_id: string; version: number; name: string };
   request: { text: string | null; sender: string | null; subject: string | null; cad_file: string | null } | null;
   steps: RunStep[];
 };
 export type QuestionField = ToolField & { value: unknown; choices?: { value: string; label: string }[] };
 export type QuestionForm = {
-  run_id: string; mode: "live" | "test"; step: string; step_key: string; type: WorkflowStep["type"];
+  run_id: string; question_id: string | null; mode: "live" | "test"; step: string; step_key: string; type: WorkflowStep["type"];
   phase: "inputs" | "person" | "review" | null; fields: QuestionField[];
   reason: string; question: string; problems: string[]; model: string | null;
 };
+
+// Home (SPEC 11.4) and the review screen (decision 0025).
+export type ShownValue = { label: string; value: string | null; rows?: number; yes_no?: boolean };
+export type DecisionItem = {
+  id: string; at: string; title: string; decision: ShownValue[];
+  who: { name: string; type: string }; reason: string;
+  based_on: { type: string; id: string; name: string; kind: string | null }[];
+  came_of: { kind: "replaced"; who: string; reason: string } | { kind: "run"; status: RunStatus | null };
+  run_id: string | null; workflow: string | null;
+};
+export type ActionItem = {
+  id: string; at: string; kind: string; title: string; status: string; workflow: string | null; run_id: string | null;
+  proposed_by: string | null; approved_by: string | null; rejected_by: string | null; carried_out_by: string | null; who: string | null;
+};
+export type Page<T> = { items: T[]; next: string | null };
+export type HomeOverview = {
+  running_shop: boolean; approvals_waiting: number; waiting_for_you: number;
+  running: { run_id: string; workflow: string; status: RunStatus; started_at: string; subject: string | null }[];
+  due: { run_id: string; workflow: string; status: RunStatus; due_at: string; subject: string | null }[];
+  reorder: { id: string; name: string; in_stock: unknown; reorder_at: unknown }[];
+  activity: { day: string; count: number }[];
+  latest: ((DecisionItem & { type: "decision" }) | (ActionItem & { type: "action" }))[];
+};
+export type PreviewResult = {
+  results: { key: string; name: string; tool: string; outputs: ToolField[]; values: Record<string, unknown>; warnings: string[] }[];
+  stopped: { key: string; name: string; why: string } | null;
+};
+export type PartHole = { diameter_mm: number; depth_mm: number; through: boolean; count: number; ranges: [number, number][] };
+export type PartView = { positions: number[]; index: number[]; holes: PartHole[] };
 
 export type AgentAsk = "always" | "unsure" | "never";
 export type AgentDefinition = {

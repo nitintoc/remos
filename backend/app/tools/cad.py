@@ -8,6 +8,7 @@ CASCADE prints parts of the file it complains about); only the result file is re
 import asyncio
 import contextlib
 import json
+import secrets
 import sys
 import tempfile
 from collections.abc import Callable
@@ -22,6 +23,9 @@ from app.tools.runner import ToolFile, ToolRun
 READER = Path(__file__).resolve().parent / "cad_reader.py"
 BUILTIN_KEY = "cad_analyzer"
 RESULT_LIMIT = 1024 * 1024  # bytes the reader may write
+# The picture of a part: enough triangles for any plain machined part, small enough for a browser.
+MAX_TRIANGLES = 300_000
+VIEW_RESULT_LIMIT = 48 * 1024 * 1024
 
 
 def _number(name: str, label: str, unit: str) -> dict[str, str]:
@@ -55,22 +59,27 @@ CAD_ANALYZER = ToolDefinition.model_validate(
 )
 
 
-def _limits(memory_mb: int, cpu_seconds: int) -> Callable[[], None] | None:
+def _limits(memory_mb: int, cpu_seconds: int, result_limit: int) -> Callable[[], None] | None:
     def apply() -> None:  # runs in the child before the reader starts (Linux only)
         import resource
 
         memory = memory_mb * 1024 * 1024
         resource.setrlimit(resource.RLIMIT_AS, (memory, memory))
         resource.setrlimit(resource.RLIMIT_CPU, (cpu_seconds, cpu_seconds))
-        resource.setrlimit(resource.RLIMIT_FSIZE, (RESULT_LIMIT, RESULT_LIMIT))
+        resource.setrlimit(resource.RLIMIT_FSIZE, (result_limit, result_limit))
         resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
 
     return apply if sys.platform == "linux" else None
 
 
-async def analyze(
-    path: Path, timeout_seconds: float | None = None, memory_mb: int | None = None
-) -> ToolRun:
+async def _read(
+    path: Path,
+    extra: list[str],
+    result_limit: int,
+    timeout_seconds: float | None,
+    memory_mb: int | None,
+) -> dict[str, Any]:
+    """Runs the reader on one file in its own process, with limits, and returns its result."""
     settings = get_settings()
     timeout = timeout_seconds if timeout_seconds is not None else settings.cad_timeout_seconds
     memory = memory_mb if memory_mb is not None else settings.cad_memory_mb
@@ -82,12 +91,13 @@ async def analyze(
             str(READER),
             str(path.resolve()),
             str(result_file),
+            *extra,
             stdin=asyncio.subprocess.DEVNULL,
             stdout=asyncio.subprocess.DEVNULL,
             stderr=asyncio.subprocess.DEVNULL,
             cwd=work,
             env={"PATH": "/usr/bin:/bin"},  # nothing from the app's environment
-            preexec_fn=_limits(memory, int(timeout) + 1),
+            preexec_fn=_limits(memory, int(timeout) + 1, result_limit),
         )
         try:
             await asyncio.wait_for(process.wait(), timeout)
@@ -101,15 +111,51 @@ async def analyze(
                 process.kill()
             raise
         try:
-            data = json.loads(result_file.read_text(encoding="utf-8"))
+            data: dict[str, Any] = json.loads(result_file.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             raise AppError("cad_failed", status=422) from None  # killed, or out of memory
     if not data.get("ok"):
         code = data.get("error")
-        raise AppError(
-            code if code in ("cad_unreadable", "cad_no_solid") else "cad_failed", status=422
-        )
+        known = ("cad_unreadable", "cad_no_solid", "part_too_detailed")
+        raise AppError(code if code in known else "cad_failed", status=422)
+    return data
+
+
+async def analyze(
+    path: Path, timeout_seconds: float | None = None, memory_mb: int | None = None
+) -> ToolRun:
+    data = await _read(path, [], RESULT_LIMIT, timeout_seconds, memory_mb)
     return ToolRun(outputs=data["outputs"], warnings=[str(w) for w in data.get("warnings", [])])
+
+
+async def part_view(
+    path: Path,
+    timeout_seconds: float | None = None,
+    memory_mb: int | None = None,
+    max_triangles: int = MAX_TRIANGLES,
+) -> dict[str, Any]:
+    """The picture of the part for the review screen: triangles in millimetres, and for each
+    recognised hole row the ranges of its triangles (decision 0025). Same limits as measuring."""
+    data = await _read(
+        path, ["view", str(max_triangles)], VIEW_RESULT_LIMIT, timeout_seconds, memory_mb
+    )
+    return {"positions": data["positions"], "index": data["index"], "holes": data["holes"]}
+
+
+async def part_view_file(path: Path, cache: Path) -> Path:
+    """The picture of a part as a JSON file, made once per file content and kept in `cache`.
+    Written under a temporary name first, so a half-written file is never served."""
+    if cache.is_file():
+        return cache
+    view = await part_view(path)
+    cache.parent.mkdir(parents=True, exist_ok=True)
+    partial = cache.with_name(f"{cache.name}.{secrets.token_hex(4)}.part")
+    try:
+        partial.write_text(json.dumps(view, separators=(",", ":")), encoding="utf-8")
+        partial.replace(cache)
+    finally:
+        partial.unlink(missing_ok=True)
+    return cache
 
 
 async def run_builtin(inputs: dict[str, Any]) -> ToolRun:

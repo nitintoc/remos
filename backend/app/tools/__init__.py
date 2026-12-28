@@ -1,6 +1,6 @@
 """Tools module (section 9). Other modules use only what is exported here."""
 
-from app.tools.cad import CAD_ANALYZER
+from app.tools.cad import CAD_ANALYZER, part_view_file
 from app.tools.cad import run_builtin as run_cad_analyzer
 from app.tools.configured import configured_runners
 from app.tools.contract import (
@@ -65,6 +65,7 @@ __all__ = [
     "prepare_inputs",
     "read_inputs",
     "record_test",
+    "part_view_file",
     "run_cad_analyzer",
     "switch_off",
     "switch_on",

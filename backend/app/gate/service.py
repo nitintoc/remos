@@ -6,6 +6,7 @@ that points to the one it replaces, and needs its own approval.
 """
 
 from dataclasses import dataclass
+from datetime import datetime
 from decimal import Decimal
 from typing import Any
 from uuid import UUID
@@ -676,3 +677,89 @@ def step_action(conn: Connection, run_step_id: UUID) -> dict[str, Any] | None:
         "status": events[-1].status if events else None,
         "answer_detail": answered[-1].detail if answered else "",
     }
+
+
+# Actions of test runs are blocked by the gate and saved with this detail (SPEC 6.5).
+_REAL = (
+    "not exists (select 1 from action_events t where t.action_id = ac.id "
+    "and t.status = 'rejected' and t.detail = 'blocked:test_mode')"
+)
+_BY_PERSON = (
+    "(is_person_actor(ac.proposed_by) or exists (select 1 from action_events p "
+    "where p.action_id = ac.id and p.status in ('approved', 'rejected') "
+    "and is_person_actor(p.actor_id)))"
+)
+
+
+def list_actions(
+    conn: Connection,
+    *,
+    by_person: bool,
+    before: tuple[datetime, UUID] | None = None,
+    limit: int = 50,
+) -> list[dict[str, Any]]:
+    """Actions for Home (SPEC 11.4), newest first, without those of test runs. "By a person":
+    a person proposed, approved or rejected it, even if the software carried it out. Each with
+    who proposed, answered and carried it out."""
+    rows = conn.execute(
+        text(
+            "select ac.id, ac.created_at, ac.kind, ac.title, ac.run_step_id, ac.proposed_by "  # noqa: S608
+            f"from actions ac where {_REAL} and {_BY_PERSON} = :person "
+            "and (cast(:at as timestamptz) is null or (ac.created_at, ac.id) < (:at, :id)) "
+            "order by ac.created_at desc, ac.id desc limit :n"
+        ),
+        {
+            "person": by_person,
+            "at": before[0] if before else None,
+            "id": before[1] if before else None,
+            "n": limit,
+        },
+    ).all()
+    found: list[dict[str, Any]] = []
+    for r in rows:
+        events = conn.execute(
+            text(
+                "select status, actor_id, detail from action_events where action_id = :a "
+                "order by id"
+            ),
+            {"a": r.id},
+        ).all()
+
+        def first(*statuses: str, events: Any = events) -> UUID | None:
+            hit = next((e for e in events if e.status in statuses), None)
+            return UUID(str(hit.actor_id)) if hit else None
+
+        found.append(
+            {
+                "id": str(r.id),
+                "at": r.created_at,
+                "kind": r.kind,
+                "title": r.title,
+                "run_step_id": UUID(str(r.run_step_id)) if r.run_step_id else None,
+                "status": events[-1].status if events else "proposed",
+                "proposed_by": UUID(str(r.proposed_by)),
+                "approved_by": first("approved"),
+                "rejected_by": first("rejected"),
+                "carried_out_by": first("started"),
+            }
+        )
+    return found
+
+
+def actions_per_day(conn: Connection, since: datetime) -> dict[str, int]:
+    """How many actions were proposed each day (UTC), test runs left out."""
+    rows = conn.execute(
+        text(
+            "select to_char(ac.created_at at time zone 'UTC', 'YYYY-MM-DD') as day, "  # noqa: S608
+            f"count(*) as n from actions ac where ac.created_at >= :since and {_REAL} group by 1"
+        ),
+        {"since": since},
+    ).all()
+    return {r.day: int(r.n) for r in rows}
+
+
+def waiting_counts(conn: Connection, principal: Principal) -> dict[str, int]:
+    """Open questions this person may answer: things to send, and other questions."""
+    open_ = pending(conn, principal)
+    to_send = sum(1 for a in open_ if a["action"] is not None)
+    return {"to_send": to_send, "questions": len(open_) - to_send}

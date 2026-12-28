@@ -72,6 +72,7 @@ test("a request runs to an approved email", async ({ page }) => {
   await expect(page.getByText("The email waits for approval under Pending approvals on Home.")).toBeVisible({ timeout: 60_000 });
 
   await page.goto("/home");
+  await page.getByRole("tab", { name: /Pending approvals/ }).click();
   const approval = page.getByRole("article").filter({ hasText: "Approve and send" });
   await expect(approval.getByText("einkauf@weber.example")).toBeVisible();
   await expect(approval.getByText("x@example.com")).toHaveCount(0); // rule 10: the text chose no recipient

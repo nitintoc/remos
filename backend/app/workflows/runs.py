@@ -79,6 +79,7 @@ def start_run(
     mode: str,
     request: dict[str, Any],
     version_id: UUID | None = None,
+    due_at: datetime | None = None,
 ) -> UUID:
     """Saves the request and the run and queues it, in the caller's transaction (rule 4). The
     run id comes from the person's screen, so starting twice counts once (SPEC 6.3)."""
@@ -99,11 +100,11 @@ def start_run(
         raise InvalidInput([(p.field, p.code) for p in blocking], code="workflow_not_ready")
     inserted = conn.execute(
         text(
-            "insert into runs (id, org_id, workflow_id, mode, status, started_by) "
-            "values (:id, app_org_id(), :w, :mode, 'queued', :actor) "
+            "insert into runs (id, org_id, workflow_id, mode, status, started_by, due_at) "
+            "values (:id, app_org_id(), :w, :mode, 'queued', :actor, :due) "
             "on conflict (id) do nothing returning id"
         ),
-        {"id": run_id, "w": version.id, "mode": mode, "actor": actor},
+        {"id": run_id, "w": version.id, "mode": mode, "actor": actor, "due": due_at},
     ).first()
     if inserted is None:
         return run_id  # started a moment ago by the same click
@@ -140,7 +141,7 @@ def start_again(conn: Connection, org_id: UUID, actor: UUID, old_id: UUID, new_i
     if _exists(conn, new_id):
         return new_id
     old = conn.execute(
-        text("select workflow_id, mode, status, trigger_asset_id from runs where id = :id"),
+        text("select workflow_id, mode, status, trigger_asset_id, due_at from runs where id = :id"),
         {"id": old_id},
     ).first()
     if old is None:
@@ -150,8 +151,8 @@ def start_again(conn: Connection, org_id: UUID, actor: UUID, old_id: UUID, new_i
     conn.execute(
         text(
             "insert into runs (id, org_id, workflow_id, mode, status, trigger_asset_id, "
-            "replaces_run_id, started_by) values (:id, app_org_id(), :w, :mode, 'queued', :t, "
-            ":old, :actor)"
+            "replaces_run_id, started_by, due_at) values (:id, app_org_id(), :w, :mode, 'queued', "
+            ":t, :old, :actor, :due)"
         ),
         {
             "id": new_id,
@@ -160,6 +161,7 @@ def start_again(conn: Connection, org_id: UUID, actor: UUID, old_id: UUID, new_i
             "t": old.trigger_asset_id,
             "old": old_id,
             "actor": actor,
+            "due": old.due_at,
         },
     )
     queue_work(conn, SEGMENT, str(new_id), str(org_id), str(new_id))
@@ -458,7 +460,7 @@ class _Step:
         sub_spec = asset_fields(shop_currency(conn)).get(spec.kind, {}).get(sub)
         return _Value(read, sub_spec, True)  # the shop's own data
 
-    def _values(self, conn: Connection) -> dict[str, _Value]:
+    def values(self, conn: Connection) -> dict[str, _Value]:
         return {name: self._resolve(conn, name) for name in self.s.inputs}
 
     def _facts(self, values: Mapping[str, _Value]) -> list[dict[str, str]]:
@@ -480,12 +482,12 @@ class _Step:
 
     def _ask_inputs(self) -> str:
         with org_transaction(self.org_id) as conn:
-            known = {n: v for n, v in self._values(conn).items() if n not in self._questions()}
+            known = {n: v for n, v in self.values(conn).items() if n not in self._questions()}
         return self._ask("inputs", "person_input", self._facts(known))
 
     def _ask_person(self) -> str:
         with org_transaction(self.org_id) as conn:
-            facts = self._facts(self._values(conn))
+            facts = self._facts(self.values(conn))
         outputs = [o.model_dump(mode="json") for o in self.s.outputs]
         return self._ask("person", "person_step", facts, outputs=outputs)
 
@@ -541,7 +543,7 @@ class _Step:
             tool = _tool_version(conn, UUID(str(self.s.uses)), self.live)
             if tool is None:
                 return self._stop(conn, "tool_off")
-            values = self._values(conn)
+            values = self.values(conn)
             given = {n: _plain(v.value) for n, v in values.items() if v.value is not None}
             try:
                 inputs, sources = tools.prepare_inputs(conn, tool.definition, given)
@@ -581,7 +583,7 @@ class _Step:
             agent = _agent_version(conn, UUID(str(self.s.uses)), self.live)
             if agent is None:
                 return self._stop(conn, "agent_off")
-            values = self._values(conn)
+            values = self.values(conn)
             inputs = [
                 agents.Input(
                     name,
@@ -703,7 +705,7 @@ class _Step:
 
     def _action(self) -> str:
         with org_transaction(self.org_id) as conn:
-            values = self._values(conn)
+            values = self.values(conn)
             to = values["to"].value
             given = self.s.inputs["to"]
             if isinstance(given, Question):  # a person typed it when asked
@@ -851,12 +853,18 @@ def check_answer(
     if raw is not None and not isinstance(raw, dict):
         raise InvalidInput([("values", "invalid")])
     given: dict[str, Any] = dict(cast(dict[str, Any], raw or {}))
-    specs = {f.name: f for f in _fields(conn, st, s, row)}
-    must_fill = phase in ("inputs", "person")
     if answer == "change" and not given:
         raise InvalidInput([("values", "required")])
     if answer == "approve" and phase == "review":
         given = {}  # approving keeps the results as they are
+    return {"values": _checked(conn, st, s, row, given, must_fill=phase in ("inputs", "person"))}
+
+
+def _checked(
+    conn: Connection, st: _State, s: Step, row: _Row, given: dict[str, Any], *, must_fill: bool
+) -> dict[str, Any]:
+    """The person's values in their formats, or the problems with them (nothing is kept)."""
+    specs = {f.name: f for f in _fields(conn, st, s, row)}
     problems_found: list[tuple[str, str]] = []
     clean: dict[str, Any] = {}
     for name, spec in specs.items():
@@ -874,7 +882,7 @@ def check_answer(
     problems_found += [(f"values.{n}", "unknown") for n in unknown]
     if problems_found:
         raise InvalidInput(problems_found)
-    return {"values": clean}
+    return clean
 
 
 def _value_problem(conn: Connection, s: Step, name: str, spec: FieldSpec, value: Any) -> str | None:
@@ -893,6 +901,81 @@ def _clean(spec: FieldSpec, value: Any) -> Any:
     if isinstance(value, str):
         return value.strip()
     return value
+
+
+# --- the live price on the review screen -------------------------------------------------------
+
+PREVIEW_PHASES = ("review", "person")
+
+
+def preview(org_id: UUID, run_step_id: UUID, values: Any, env: RunEnv) -> dict[str, Any]:
+    """What the later tool steps give with a person's values, before they answer (SPEC 11.4,
+    decision 0025). Runs only tools, in order, and stops at the first step that is not a tool or
+    that asks a person. Saves nothing: it reads in read-only transactions and keeps the results
+    in memory. The tools run exactly as in the run, so a price still comes from the tool."""
+    if values is not None and not isinstance(values, dict):
+        raise InvalidInput([("values", "invalid")])
+    with org_transaction(org_id) as conn:
+        conn.execute(text("set transaction read only"))
+        st, s, row = _step_of(conn, run_step_id)
+        if row.status != "waiting" or row.details.get("phase") not in PREVIEW_PHASES:
+            raise AppError("not_waiting", status=409)
+        given = _checked(
+            conn, st, s, row, dict(cast(dict[str, Any], values or {})), must_fill=False
+        )
+    changed = sorted({*row.details.get("changed_by_person", []), *given})
+    st.rows[s.key] = _Row(
+        row.id, "done", (row.results or {}) | given, row.details | {"changed_by_person": changed}
+    )
+    steps = st.definition.steps
+    results: list[dict[str, Any]] = []
+    for nxt in steps[steps.index(s) + 1 :]:
+        why = _preview_step(org_id, st, nxt, env, results)
+        if why:
+            return {"results": results, "stopped": {"key": nxt.key, "name": nxt.name, "why": why}}
+    return {"results": results, "stopped": None}
+
+
+def _preview_step(
+    org_id: UUID, st: _State, s: Step, env: RunEnv, results: list[dict[str, Any]]
+) -> str | None:
+    """Runs one later step for the preview, or says why the preview stops there."""
+    if s.type != "tool":
+        return s.type  # an agent, a person or an action: only a real run does those
+    if any(isinstance(g, Question) for g in s.inputs.values()):
+        return "asks_person"
+    probe = _Row(UUID(int=0), "running", None, {})  # never saved
+    with org_transaction(org_id) as conn:
+        conn.execute(text("set transaction read only"))
+        tool = _tool_version(conn, UUID(str(s.uses)), st.mode == LIVE)
+        if tool is None:
+            return "tool_off"
+        values = _Step(org_id, st, s, probe, env).values(conn)
+        given = {n: _plain(v.value) for n, v in values.items() if v.value is not None}
+        try:
+            inputs, _ = tools.prepare_inputs(conn, tool.definition, given)
+        except InvalidInput:
+            return "inputs_wrong"
+        except AppError as err:
+            return err.code
+    try:
+        done = asyncio.run(env.tools.run(tool, inputs))
+    except AppError as err:
+        return err.code
+    outputs = _plain(done.outputs)
+    specs = [o.model_dump(mode="json") for o in tool.definition.outputs]
+    st.rows[s.key] = _Row(probe.id, "done", outputs, {"outputs": specs})
+    results.append(
+        {
+            "key": s.key,
+            "name": s.name,
+            "tool": tool.definition.name,
+            "outputs": specs,
+            "values": outputs,
+            "warnings": [w[:300] for w in done.warnings],
+        }
+    )
+    return None
 
 
 # --- what the screens show ----------------------------------------------------------------------
@@ -928,8 +1011,8 @@ def get_run(conn: Connection, run_id: UUID) -> dict[str, Any]:
     run = conn.execute(
         text(
             "select r.created_at, r.finished_at, r.error_code, r.error_detail, r.replaces_run_id, "
-            "w.lineage_id, w.version, w.name from runs r join workflows w on w.id = r.workflow_id "
-            "where r.id = :id"
+            "r.due_at, w.lineage_id, w.version, w.name from runs r "
+            "join workflows w on w.id = r.workflow_id where r.id = :id"
         ),
         {"id": run_id},
     ).one()
@@ -942,6 +1025,7 @@ def get_run(conn: Connection, run_id: UUID) -> dict[str, Any]:
         "error_detail": run.error_detail,
         "created_at": _iso(run.created_at),
         "finished_at": _iso(run.finished_at),
+        "due_at": _iso(run.due_at),
         "replaces_run_id": str(run.replaces_run_id) if run.replaces_run_id else None,
         "workflow": {"lineage_id": str(run.lineage_id), "version": run.version, "name": run.name},
         "request": request,
@@ -1003,6 +1087,7 @@ def question_form(conn: Connection, run_step_id: UUID) -> dict[str, Any]:
         fields.append(item)
     return {
         "run_id": str(st.id),
+        "question_id": row.details.get("question_id") if row.status == "waiting" else None,
         "mode": st.mode,
         "step": s.name,
         "step_key": s.key,

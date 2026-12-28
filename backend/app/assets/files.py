@@ -203,6 +203,14 @@ def open_file(conn: Connection, file_id: UUID) -> Download:
     return Download(path, row.name, row.mime, bytes(row.sha256).hex())
 
 
+def derived_path(found: Download, what: str) -> Path:
+    """Where something made from a file is kept, such as the picture of a part: in the shop's own
+    folder, named by the file's content, never by its name (section 13.2)."""
+    if not what.isalnum():
+        raise ValueError("what must be a plain word")
+    return found.path.parent / "derived" / f"{found.sha256}.{what}"
+
+
 def document_revision_for_file(conn: Connection, file_id: UUID) -> str | None:
     """The newest document asset revision that holds this file, for "based on" (section 9.1)."""
     row = conn.execute(

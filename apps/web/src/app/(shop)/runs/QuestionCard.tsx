@@ -4,7 +4,7 @@
 // in or check, and Approve / Change / Say no. The server checks every value against the step's
 // formats and saves nothing when one does not fit; this card only shows what it says.
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { ApiError, api, type QuestionField, type QuestionForm } from "@/lib/api";
 import { errorText, messages } from "@/lib/i18n";
 import styles from "../home/home.module.css";
@@ -36,12 +36,32 @@ function startValues(form: QuestionForm): Record<string, string> {
   return v;
 }
 
-export function QuestionCard({ item, onDone, onStale, onLater, showRunLink = true }: {
+/** The values a person has changed so far, as the server reads them in an answer. */
+function changedValues(form: QuestionForm, values: Record<string, string>, initial: Record<string, string>, all: boolean) {
+  const out: Record<string, unknown> = {};
+  for (const f of form.fields) {
+    if (!editable(f)) continue;
+    if (!all && values[f.name] === initial[f.name]) continue;
+    if (f.type === "yes_no") out[f.name] = values[f.name] === "true";
+    else if (values[f.name] !== "") out[f.name] = values[f.name];
+  }
+  return out;
+}
+
+export function QuestionCard({ item, onDone, onStale, onLater, showRunLink = true, reviewHref, onValues, onForm, children, headingLevel = 3 }: {
   item: StepQuestion;
   onDone: (text: string) => void;
   onStale: (text: string) => void;
   onLater?: () => void;
   showRunLink?: boolean;
+  /** Home: a link to the full review screen, for results to check. */
+  reviewHref?: string;
+  /** The review screen: told about every change of a value, for the live price. */
+  onValues?: (changed: Record<string, unknown>) => void;
+  onForm?: (form: QuestionForm) => void;
+  /** Shown under the values, above the reason: the review screen's live price. */
+  children?: ReactNode;
+  headingLevel?: 1 | 3;
 }) {
   const t = messages().runs.question;
   const [form, setForm] = useState<QuestionForm | null>(null);
@@ -58,11 +78,15 @@ export function QuestionCard({ item, onDone, onStale, onLater, showRunLink = tru
   const load = useCallback(() => {
     if (!item.run_step_id) return;
     api<QuestionForm>(`/runs/steps/${item.run_step_id}/question`).then(
-      (f) => { setForm(f); const v = startValues(f); setValues(v); setInitial(v); setLoadError(""); },
+      (f) => { setForm(f); onForm?.(f); const v = startValues(f); setValues(v); setInitial(v); setLoadError(""); },
       (e: unknown) => setLoadError(errorText(e instanceof ApiError ? e.code : "unknown")),
     );
-  }, [item.run_step_id]);
+  }, [item.run_step_id, onForm]);
   useEffect(() => { load(); }, [load]);
+
+  useEffect(() => {
+    if (form && onValues) onValues(changedValues(form, values, initial, form.phase !== "review"));
+  }, [form, values, initial, onValues]);
 
   const filling = form?.phase === "inputs" || form?.phase === "person";
   const open = filling || editing;
@@ -76,14 +100,7 @@ export function QuestionCard({ item, onDone, onStale, onLater, showRunLink = tru
     if (!form) return;
     let changes: { values: Record<string, unknown> } | undefined;
     if (kind !== "reject" && (filling || kind === "change")) {
-      const out: Record<string, unknown> = {};
-      for (const f of form.fields) {
-        if (!editable(f)) continue;
-        if (!filling && values[f.name] === initial[f.name]) continue;
-        if (f.type === "yes_no") out[f.name] = values[f.name] === "true";
-        else if (values[f.name] !== "") out[f.name] = values[f.name];
-      }
-      changes = { values: out };
+      changes = { values: changedValues(form, values, initial, filling) };
     }
     setBusy(true);
     setProblem("");
@@ -115,7 +132,9 @@ export function QuestionCard({ item, onDone, onStale, onLater, showRunLink = tru
       <p className="quiet" style={{ margin: 0 }}>
         {title}{form?.mode === "test" ? ` · ${t.test}` : ""}
       </p>
-      <h3 id={`q-title-${item.id}`} style={{ margin: 0 }}>{item.title}</h3>
+      {headingLevel === 1
+        ? <h1 id={`q-title-${item.id}`} style={{ margin: 0 }}>{item.title}</h1>
+        : <h3 id={`q-title-${item.id}`} style={{ margin: 0 }}>{item.title}</h3>}
       <ul style={{ margin: 0, paddingLeft: 20 }}>
         {whys.map((w) => <li key={w}>{t.why[w] ?? w}</li>)}
       </ul>
@@ -166,6 +185,7 @@ export function QuestionCard({ item, onDone, onStale, onLater, showRunLink = tru
           {form.model && <p className="quiet" style={{ margin: 0 }}>{messages().runs.model(form.model)}</p>}
         </div>
       )}
+      {children}
 
       <label className="field" htmlFor={reasonId}>
         {editing ? t.reason : t.reasonOptional}
@@ -193,6 +213,9 @@ export function QuestionCard({ item, onDone, onStale, onLater, showRunLink = tru
           </>
         )}
         {onLater && <button type="button" className="btn-link" disabled={busy} onClick={onLater}>{t.later}</button>}
+        {reviewHref && form?.phase === "review" && (
+          <Link href={reviewHref} className="btn-link" aria-label={messages().review.openLabel(item.title)}>{messages().review.open}</Link>
+        )}
         {showRunLink && form && <Link href={`/runs/${form.run_id}`} className="btn-link">{t.open}</Link>}
       </div>
     </article>

@@ -2,7 +2,7 @@
 
 // One run (SPEC 6.3, 6.5, 7.4): every step with its status and results, why it stopped, and the
 // question a step waits for. The background worker does the work; this page refreshes while the
-// run is not finished. The full review screen with the 3D part view comes in M3 step 6.
+// run is not finished. A result to check also opens on the full review screen (review/[id]).
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
@@ -40,7 +40,7 @@ function Question({ id, onAnswered }: { id: string; onAnswered: () => void }) {
   if (note) return <p role="status" style={{ margin: 0 }}>{note}</p>;
   if (!item) return null;
   return (
-    <QuestionCard item={item} showRunLink={false}
+    <QuestionCard item={item} showRunLink={false} reviewHref={`/review/${id}`}
       onDone={(text) => { setNote(text); onAnswered(); }}
       onStale={(text) => { setNote(text); onAnswered(); }} />
   );
@@ -143,6 +143,7 @@ export default function RunPage() {
         {run.mode === "test" && <p className="quiet" style={{ margin: 0 }}>{t.testNote}</p>}
         {(run.status === "queued" || run.status === "running") && <p className="quiet" style={{ margin: 0 }}>{t.workerNote}</p>}
         {run.replaces_run_id && <p className="quiet" style={{ margin: 0 }}>{t.replaces}</p>}
+        {run.due_at && <p style={{ margin: 0 }}>{t.dueAt(new Date(run.due_at).toLocaleDateString(undefined, { dateStyle: "medium" }))}</p>}
       </div>
 
       {stopped && (

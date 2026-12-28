@@ -24,3 +24,27 @@
 .buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
 .note { margin: 0 0 6px; }
 @media (max-width: 760px) { .facts { grid-template-columns: 1fr; } .card { padding: 18px; } }
+.tabs { display: flex; flex-wrap: wrap; gap: 6px; border-bottom: 1px solid var(--line); }
+.tab {
+  min-height: 44px; padding: 0 16px; border: 0; border-bottom: 2px solid transparent; background: transparent;
+  color: var(--quiet); font: inherit; cursor: pointer; margin-bottom: -1px;
+}
+.tab[aria-selected="true"] { color: var(--text); border-bottom-color: var(--chip-on-line); }
+.tab:hover { color: var(--text); }
+.count { margin-left: 8px; padding: 1px 8px; border-radius: 999px; background: var(--chip-on); color: var(--text); font-size: 14px; }
+.view { display: flex; flex-direction: column; gap: 28px; padding-top: 24px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 16px; }
+.tile { padding: 18px 20px; display: flex; flex-direction: column; gap: 6px; }
+.big { font-size: 34px; font-weight: 500; line-height: 1.1; }
+.list { list-style: none; margin: 0; padding: 0; }
+.list li { padding: 10px 0; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: baseline; }
+.list li:first-child { border-top: 0; }
+.bars { display: flex; align-items: flex-end; gap: 10px; height: 120px; margin: 0; padding: 0; list-style: none; }
+.bars li { flex: 1 1 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px; height: 100%; }
+.fill { width: 100%; max-width: 44px; min-height: 2px; background: var(--main); border-radius: 4px 4px 0 0; }
+.scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--r-panel); }
+.table { width: 100%; border-collapse: collapse; min-width: 720px; }
+.table th, .table td { padding: 10px 14px; text-align: left; vertical-align: top; border-top: 1px solid var(--line); }
+.table thead th { border-top: 0; color: var(--quiet); font-weight: 500; font-size: 14px; white-space: nowrap; }
+.values { margin: 0; padding: 0; list-style: none; }
+.cell { overflow-wrap: anywhere; }

@@ -4,10 +4,22 @@ from app.record.service import (
     based_on,
     corrections,
     decide,
+    decisions_per_day,
     entry,
     link,
+    list_decisions,
     out_of_date,
     out_of_date_list,
 )
 
-__all__ = ["based_on", "corrections", "decide", "entry", "link", "out_of_date", "out_of_date_list"]
+__all__ = [
+    "based_on",
+    "corrections",
+    "decide",
+    "decisions_per_day",
+    "entry",
+    "link",
+    "list_decisions",
+    "out_of_date",
+    "out_of_date_list",
+]

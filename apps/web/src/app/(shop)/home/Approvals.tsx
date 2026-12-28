@@ -36,7 +36,7 @@ const POLL_MS = 2000;
 const POLL_TRIES = 15;
 const REFRESH_MS = 10000;
 
-export function Approvals() {
+export function Approvals({ onChange }: { onChange?: () => void } = {}) {
   const t = messages().approvals;
   const [items, setItems] = useState<Approval[] | null>(null);
   const [error, setError] = useState("");
@@ -46,10 +46,10 @@ export function Approvals() {
 
   const load = useCallback(() => {
     api<{ items: Approval[] }>("/approvals").then(
-      (d) => { setError(""); setItems(d.items); },
+      (d) => { setError(""); setItems(d.items); onChange?.(); },
       (e: unknown) => setError(errorText(e instanceof ApiError ? e.code : "unknown")),
     );
-  }, []);
+  }, [onChange]);
 
   useEffect(() => {
     alive.current = true;
@@ -106,7 +106,7 @@ export function Approvals() {
           {shown.map((a) => (
             <li key={a.id}>
               {a.purpose === "question" && a.run_step_id ? (
-                <QuestionCard item={a} onLater={() => setLater((l) => [...l, a.id])}
+                <QuestionCard item={a} reviewHref={`/review/${a.id}`} onLater={() => setLater((l) => [...l, a.id])}
                   onDone={(text) => { note({ key: a.id, text }); load(); }}
                   onStale={(text) => { note({ key: a.id, text }); load(); }} />
               ) : (

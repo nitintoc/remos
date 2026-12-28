@@ -4,6 +4,7 @@ An entry is out of date when it is `based_on` an asset revision that has a newer
 on an entry that is itself out of date. Nothing is recalculated silently: it is only marked.
 """
 
+from datetime import datetime
 from typing import Any
 from uuid import UUID
 
@@ -194,3 +195,65 @@ def entry(conn: Connection, entry_type: str, entry_id: UUID) -> dict[str, Any]:
         "because": [str(b) for b in because],
         "because_entries": _describe(conn, [("asset", b) for b in because]),
     }
+
+
+def list_decisions(
+    conn: Connection,
+    *,
+    by_person: bool,
+    before: tuple[datetime, UUID] | None = None,
+    limit: int = 50,
+) -> list[dict[str, Any]]:
+    """Decisions for Home (SPEC 11.4), newest first: those of people, or those of agents and
+    tools. Each with what it was based on and the person's decision that replaced it, if any."""
+    rows = conn.execute(
+        text(
+            "select d.id, d.created_at, d.title, d.choice, d.reason, d.actor_id, d.run_step_id, "
+            "d.replaces_id, n.actor_id as new_actor, n.reason as new_reason "
+            "from decisions d left join lateral ("
+            "  select actor_id, reason from decisions n where n.replaces_id = d.id "
+            "  order by n.created_at limit 1) n on true "
+            "where is_person_actor(d.actor_id) = :person "
+            "and (cast(:at as timestamptz) is null or (d.created_at, d.id) < (:at, :id)) "
+            "order by d.created_at desc, d.id desc limit :n"
+        ),
+        {
+            "person": by_person,
+            "at": before[0] if before else None,
+            "id": before[1] if before else None,
+            "n": limit,
+        },
+    ).all()
+    found: list[dict[str, Any]] = []
+    for r in rows:
+        refs = based_on(conn, "decision", UUID(str(r.id)))
+        found.append(
+            {
+                "id": str(r.id),
+                "at": r.created_at,
+                "title": r.title,
+                "choice": r.choice,
+                "reason": r.reason,
+                "actor_id": UUID(str(r.actor_id)),
+                "run_step_id": UUID(str(r.run_step_id)) if r.run_step_id else None,
+                "replaced_by": (
+                    {"actor_id": UUID(str(r.new_actor)), "reason": r.new_reason}
+                    if r.new_actor
+                    else None
+                ),
+                "based_on": _describe(conn, refs),
+            }
+        )
+    return found
+
+
+def decisions_per_day(conn: Connection, since: datetime) -> dict[str, int]:
+    """How many decisions were made each day (UTC) since the given time."""
+    rows = conn.execute(
+        text(
+            "select to_char(created_at at time zone 'UTC', 'YYYY-MM-DD') as day, count(*) as n "
+            "from decisions where created_at >= :since group by 1"
+        ),
+        {"since": since},
+    ).all()
+    return {r.day: int(r.n) for r in rows}

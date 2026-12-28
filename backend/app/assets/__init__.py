@@ -1,6 +1,6 @@
 """Assets module. See SPEC.md section 4.2. Other modules use only what is exported here."""
 
-from app.assets.files import Download, document_revision_for_file, open_file
+from app.assets.files import Download, derived_path, document_revision_for_file, open_file
 from app.assets.kinds import FIELD_FORMATS
 from app.assets.reader import ReaderClient, ReadResult, TextBlock
 from app.assets.reading import list_reads, read_again, read_text
@@ -37,6 +37,7 @@ __all__ = [
     "ignore_suggestion",
     "list_suggestions",
     "Download",
+    "derived_path",
     "document_revision_for_file",
     "open_file",
     "add_asset",

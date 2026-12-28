@@ -103,3 +103,13 @@ like the API. "Start with a request" on a workflow that is on starts a live run;
 example" in the builder starts a test run of the saved version, which sends nothing. Questions
 appear on Home and on the run's page. A run that seems stuck: check the worker's output, then
 `select status, error_code from runs order by created_at desc limit 5;` as the app role.
+
+## Home and the review screen (M3 step 6)
+
+- Home has four views: Overview, Pending approvals, Decisions, Actions. A shop shows the running
+  overview only after its first live run; test runs never appear in Decisions or Actions.
+- A result to check has a **Review** link (on Home and on the run page). The review screen shows
+  the part from the request's STEP file and recalculates the later tool steps as values change.
+- The part picture is kept in the file store under `<shop>/derived/<sha256>.partview`. Deleting
+  these files is safe; they are made again when needed.
+- The API and the worker do not reload code by themselves: restart both after backend changes.

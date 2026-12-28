@@ -49,6 +49,7 @@ Last checked 2026-12-27 from installed package metadata; the libraries bundled i
 | next | 16.5.3 | MIT | web |
 | react, react-dom | 19.3.1 | MIT | web |
 | geist (font files) | 1.10.0 | OFL-1.1 | web |
+| three (three.js) | 0.188.0 | MIT | web (the 3D view of a part on the review screen, M3 step 6, decision 0025; loaded only on that screen) |
 | PostgreSQL | 18.7 | PostgreSQL Licence | package |
 | Debian (image base, trixie) | 13 | DFSG free licences, per package | package |
 | Docker Engine, containerd, Compose plugin | recorded at build | Apache-2.0 | package |
@@ -70,6 +71,7 @@ Indirect dependencies are listed in the lock files. A full report is generated b
 | typescript | 5.9.3 | Apache-2.0 |
 | eslint | 10.17.0 | MIT |
 | @playwright/test | 1.66.1 | Apache-2.0 |
+| @types/three | 0.188.0 | MIT |
 | Mailpit (test mailbox image) | 1.35.1 | MIT |
 | Inno Setup (builds the Windows installer; not shipped) | 7.1.1 | Inno Setup License: free for any purpose incl. commercial; the website asks commercial users to buy a licence (a request, not a term) |
 
